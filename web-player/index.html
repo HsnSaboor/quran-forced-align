@@ -49,7 +49,29 @@
 
 <style>
   :root {
-    color-scheme: light dark;
+    color-scheme: light;
+  }
+  :root.dark {
+    color-scheme: dark;
+  }
+
+  #tr-text-select {
+    background-color: #ffffff;
+    color: #1c1917;
+    color-scheme: light;
+  }
+  .dark #tr-text-select {
+    background-color: #1c1917;
+    color: #f5f5f4;
+    color-scheme: dark;
+  }
+  #tr-text-select option {
+    background-color: #ffffff;
+    color: #1c1917;
+  }
+  .dark #tr-text-select option {
+    background-color: #1c1917;
+    color: #f5f5f4;
   }
 
   /* Word Container with top yellow number badge */
@@ -213,7 +235,12 @@
     vertical-align: -0.08em;
     line-height: 1;
     user-select: none;
-    transition: color 150ms ease, transform 150ms ease;
+    cursor: pointer;
+    transition: color 150ms ease, transform 150ms ease, filter 150ms ease;
+  }
+  .ayah-end-marker:hover {
+    transform: scale(1.15);
+    filter: drop-shadow(0 2px 5px rgba(180, 83, 9, 0.4));
   }
   @media (min-width: 768px) {
     .ayah-end-marker {
@@ -224,6 +251,9 @@
   .dark .ayah-end-marker {
     color: #fbbf24;
     text-shadow: 0 0 10px rgb(251 191 36 / 0.35);
+  }
+  .dark .ayah-end-marker:hover {
+    filter: drop-shadow(0 2px 8px rgb(251 191 36 / 0.6));
   }
 
   .timeline-repeat-range {
@@ -245,6 +275,78 @@
     z-index: 6;
     pointer-events: none;
   }
+
+  /* Mode segmented control */
+  .mode-seg {
+    display: inline-flex;
+    background: rgb(214 211 209 / 0.5);
+    border-radius: 10px;
+    padding: 3px;
+    gap: 2px;
+  }
+  .dark .mode-seg { background: rgb(41 37 36 / 0.9); }
+  .mode-seg button {
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.35rem 0.7rem;
+    border-radius: 7px;
+    color: #57534e;
+    transition: all 120ms ease;
+    white-space: nowrap;
+  }
+  .dark .mode-seg button { color: #a8a29e; }
+  .mode-seg button:hover { color: #1c1917; }
+  .dark .mode-seg button:hover { color: #e7e5e4; }
+  .mode-seg button.active {
+    background: #fff;
+    color: #047857;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.15);
+  }
+  .dark .mode-seg button.active {
+    background: #1c1917;
+    color: #34d399;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
+  }
+  .mode-seg button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* Verse translation line under each ayah */
+  .tr-text {
+    font-family: 'Inter', 'Noto Nastaliq Urdu', sans-serif;
+    font-size: 0.95rem;
+    line-height: 2.0;
+    color: #57534e;
+    background: rgb(245 245 244 / 0.7);
+    border-radius: 8px;
+    padding: 0.35rem 0.8rem;
+    margin: 0.4rem 0 0.9rem;
+    display: block;
+  }
+  .dark .tr-text {
+    color: #e7e5e4;
+    background: rgb(41 37 36 / 0.85);
+  }
+  .tr-text .tr-aya-tag {
+    display: inline-block;
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: #059669;
+    border: 1px solid rgb(16 185 129 / 0.4);
+    border-radius: 6px;
+    padding: 0 0.35rem;
+    margin-inline-end: 0.5rem;
+    vertical-align: middle;
+  }
+  .dark .tr-text .tr-aya-tag { color: #34d399; }
+
+  /* Both-mode translation word block under each ayah */
+  .tr-words {
+    display: block;
+    border-top: 1px dashed rgb(16 185 129 / 0.45);
+    margin-top: 0.35rem;
+    padding-top: 0.3rem;
+  }
+
+  .picker-disabled { opacity: 0.55; }
 </style>
 </head>
 
@@ -257,7 +359,7 @@
       <div>
         <h1 class="text-xl md:text-2xl font-bold text-stone-800 dark:text-stone-100 tracking-tight flex items-center gap-2">
           <span>Quran Forced-Alignment Player</span>
-          <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">v2.3</span>
+          <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">v2.4</span>
         </h1>
         <p class="text-xs md:text-sm text-stone-500 dark:text-stone-400 mt-0.5">
           Word-by-word synchronized audio recitation with millisecond repeat detection & word index positioning.
@@ -265,7 +367,22 @@
       </div>
       
       <div class="flex items-center flex-wrap gap-2.5">
-        
+
+        <!-- Playback Mode: Arabic / Translation / Both -->
+        <div class="mode-seg" id="mode-seg" role="tablist" aria-label="Playback mode">
+          <button type="button" id="mode-arabic" class="active" role="tab" title="Arabic recitation only">Arabic</button>
+          <button type="button" id="mode-translation" role="tab" title="Translation audio only">Translation</button>
+          <button type="button" id="mode-both" role="tab" title="Arabic then translation per verse">Both</button>
+        </div>
+
+        <!-- Sync Calibration Control -->
+        <div class="flex items-center gap-1.5 text-xs text-stone-600 dark:text-stone-300 bg-white dark:bg-stone-900 px-2.5 py-1.5 rounded-lg border border-stone-200 dark:border-stone-700 shadow-sm" title="Adjust Highlight Sync Lead-In / Offset (Hotkey: { and })">
+          <span class="font-medium text-[11px] uppercase tracking-wider text-stone-400 dark:text-stone-500">Sync:</span>
+          <button id="sync-offset-minus" type="button" class="w-5 h-5 flex items-center justify-center rounded bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 font-bold select-none cursor-pointer transition-colors" title="Decrease lead-in (-25ms)">−</button>
+          <span id="sync-offset-display" class="font-mono font-semibold min-w-[55px] text-center text-emerald-700 dark:text-emerald-400 select-none">+150ms</span>
+          <button id="sync-offset-plus" type="button" class="w-5 h-5 flex items-center justify-center rounded bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 font-bold select-none cursor-pointer transition-colors" title="Increase lead-in (+25ms)">+</button>
+        </div>
+
         <!-- Dark / Light Mode Toggle Button -->
         <button id="theme-toggle-btn" type="button" aria-label="Toggle Dark/Light Mode" title="Toggle Dark/Light Mode (Hotkey: D)"
           class="flex items-center justify-center w-9 h-9 rounded-lg bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 shadow-sm transition-all">
@@ -298,11 +415,83 @@
       </div>
     </header>
 
+    <!-- Hugging Face Verse-by-Verse Reciter Panel -->
+    <div id="hf-reciter-card" class="bg-gradient-to-r from-emerald-500/10 via-teal-500/5 to-transparent dark:from-emerald-950/40 dark:via-stone-900 dark:to-stone-900 border border-emerald-500/30 dark:border-emerald-600/30 rounded-2xl p-4 shadow-sm mb-4 transition-all">
+      <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
+        <div class="flex items-center gap-2">
+          <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-600 text-white font-bold text-xs shadow-xs">🤗</span>
+          <span class="text-sm font-bold text-stone-800 dark:text-stone-100 flex items-center gap-1.5">
+            Hugging Face Reciter Dataset
+            <span class="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300">Verse-by-Verse Audio</span>
+          </span>
+        </div>
+        <div class="flex items-center gap-2 text-xs text-stone-500 dark:text-stone-400 font-mono">
+          <span>zaibihassan/Quranic-Recitation-Data</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+        <!-- Reciter dropdown & custom folder -->
+        <div class="md:col-span-5 space-y-1">
+          <label class="text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 flex items-center justify-between">
+            <span>Reciter Folder</span>
+            <span id="hf-reciter-source-label" class="text-[10px] font-normal lowercase text-stone-400">preset or custom folder</span>
+          </label>
+          <div class="flex gap-1.5">
+            <select id="hf-reciter-select" class="w-1/2 text-xs font-medium bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-700 rounded-lg px-2.5 py-2 outline-none focus:border-emerald-500 dark:focus:border-emerald-500 text-stone-800 dark:text-stone-200">
+              <!-- Populated by JS -->
+            </select>
+            <input id="hf-folder-input" type="text" dir="ltr" spellcheck="false" placeholder="Folder at HF (e.g. Maher Al Muaiqly (Murattal))"
+              class="w-1/2 text-xs bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-700 rounded-lg px-2.5 py-2 outline-none focus:border-emerald-500 dark:focus:border-emerald-500 text-stone-800 dark:text-stone-200 placeholder:text-stone-400" />
+          </div>
+        </div>
+
+        <!-- Surah dropdown -->
+        <div class="md:col-span-4 space-y-1">
+          <label class="text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">Surah (1..114)</label>
+          <select id="hf-surah-select" class="w-full text-xs font-medium bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-700 rounded-lg px-2.5 py-2 outline-none focus:border-emerald-500 dark:focus:border-emerald-500 text-stone-800 dark:text-stone-200">
+            <!-- Populated by JS with 1..114 -->
+          </select>
+        </div>
+
+        <!-- Load button -->
+        <div class="md:col-span-3">
+          <button id="hf-load-surah-btn" type="button" class="w-full h-[38px] text-xs font-bold px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white transition-all shadow-sm flex items-center justify-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            <span>Load Full Surah</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Verse Mode Active Bar (Hidden until loaded) -->
+      <div id="hf-verse-info-bar" class="hidden mt-3 pt-3 border-t border-emerald-500/20 dark:border-emerald-800/40 flex items-center justify-between flex-wrap gap-2 text-xs">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-100 dark:bg-emerald-950/70 border border-emerald-300 dark:border-emerald-800 font-semibold text-emerald-800 dark:text-emerald-300">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span id="hf-info-surah-label">Surah 3: Ali 'Imran</span>
+          </span>
+          <span class="text-stone-500 dark:text-stone-400 font-mono" id="hf-info-verse-label">Verse 1/200</span>
+          <span class="text-stone-400 dark:text-stone-500">•</span>
+          <span class="text-stone-500 dark:text-stone-400 font-mono" id="hf-info-duration-label">Full: 56:10</span>
+        </div>
+        <div class="flex items-center gap-1">
+          <button id="hf-prev-verse-btn" type="button" title="Jump to previous verse" class="px-2 py-1 rounded bg-stone-100 dark:bg-stone-800 hover:bg-emerald-100 dark:hover:bg-emerald-900 border border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-300 text-xs font-semibold flex items-center gap-1">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+            Prev Verse
+          </button>
+          <button id="hf-next-verse-btn" type="button" title="Jump to next verse" class="px-2 py-1 rounded bg-stone-100 dark:bg-stone-800 hover:bg-emerald-100 dark:hover:bg-emerald-900 border border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-300 text-xs font-semibold flex items-center gap-1">
+            Next Verse
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- File Inputs & Drop Zone -->
     <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
       
       <!-- Audio File Input -->
-      <label id="audio-drop-card" class="relative group cursor-pointer flex items-center gap-3.5 bg-white dark:bg-stone-900 hover:bg-stone-50 dark:hover:bg-stone-850 border border-stone-300 dark:border-stone-700 hover:border-emerald-500 dark:hover:border-emerald-500 rounded-xl p-3.5 shadow-sm transition-all">
+      <label for="custom-audio-input" id="audio-drop-card" class="relative group cursor-pointer flex items-center gap-3.5 bg-white dark:bg-stone-900 hover:bg-stone-50 dark:hover:bg-stone-850 border border-stone-300 dark:border-stone-700 hover:border-emerald-500 dark:hover:border-emerald-500 rounded-xl p-3.5 shadow-sm transition-all">
         <div class="w-10 h-10 rounded-lg bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/></svg>
         </div>
@@ -310,11 +499,11 @@
           <div class="text-xs text-stone-400 dark:text-stone-500 uppercase font-semibold tracking-wider">Audio Source</div>
           <div id="audio-file-label" class="text-sm font-medium text-stone-800 dark:text-stone-200 truncate">Choose Audio (.opus, .mp3, .wav, .m4a)…</div>
         </div>
-        <input id="custom-audio-input" type="file" accept="audio/*,.mp3,.wav,.opus,.m4a,.flac,.ogg" class="hidden" />
+        <input id="custom-audio-input" type="file" accept="audio/*,.mp3,.wav,.opus,.m4a,.flac,.ogg" class="sr-only opacity-0 absolute w-0 h-0 pointer-events-none" />
       </label>
 
       <!-- JSON / PB / SRT File Input -->
-      <label id="json-drop-card" class="relative group cursor-pointer flex items-center gap-3.5 bg-white dark:bg-stone-900 hover:bg-stone-50 dark:hover:bg-stone-850 border border-stone-300 dark:border-stone-700 hover:border-emerald-500 dark:hover:border-emerald-500 rounded-xl p-3.5 shadow-sm transition-all">
+      <label for="custom-json-input" id="json-drop-card" class="relative group cursor-pointer flex items-center gap-3.5 bg-white dark:bg-stone-900 hover:bg-stone-50 dark:hover:bg-stone-850 border border-stone-300 dark:border-stone-700 hover:border-emerald-500 dark:hover:border-emerald-500 rounded-xl p-3.5 shadow-sm transition-all">
         <div class="w-10 h-10 rounded-lg bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
         </div>
@@ -322,13 +511,109 @@
           <div class="text-xs text-stone-400 dark:text-stone-500 uppercase font-semibold tracking-wider">Alignment Data</div>
           <div id="json-file-label" class="text-sm font-medium text-stone-800 dark:text-stone-200 truncate">Choose JSON / PB / SRT File…</div>
         </div>
-        <input id="custom-json-input" type="file" accept=".json,.pb,.srt,text/plain,application/octet-stream,application/x-protobuf" class="hidden" />
+        <input id="custom-json-input" type="file" accept=".json,.pb,.srt,text/plain,application/octet-stream,application/x-protobuf" class="sr-only opacity-0 absolute w-0 h-0 pointer-events-none" />
       </label>
 
     </div>
 
-    <!-- Hidden Native Audio Transport -->
+    <!-- Load from URL / paste link -->
+    <div class="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-xl p-3.5 shadow-sm mb-4">
+      <div class="flex items-center justify-between mb-2.5 flex-wrap gap-2">
+        <span class="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400 flex items-center gap-1.5">
+          <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
+          Load from link (online audio / PB / JSON / SRT)
+        </span>
+        <button id="url-load-all-btn" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white transition-colors shadow-sm">Load all links</button>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+        <div class="flex items-center gap-2">
+          <input id="audio-url-input" type="url" dir="ltr" placeholder="Paste Arabic audio link (https://…mp3)" spellcheck="false"
+            class="flex-1 min-w-0 text-sm bg-stone-50 dark:bg-stone-950 border border-stone-300 dark:border-stone-700 rounded-lg px-2.5 py-1.5 outline-none focus:border-emerald-500 dark:focus:border-emerald-500 text-stone-800 dark:text-stone-200 placeholder:text-stone-400" />
+          <button id="audio-url-load-btn" type="button" title="Load Arabic audio from link" class="flex-shrink-0 text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-stone-100 dark:bg-stone-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 border border-stone-300 dark:border-stone-700 transition-colors">Load</button>
+        </div>
+        <div class="flex items-center gap-2">
+          <input id="align-url-input" type="url" dir="ltr" placeholder="Paste Arabic timing link (.pb / .json / .srt)" spellcheck="false"
+            class="flex-1 min-w-0 text-sm bg-stone-50 dark:bg-stone-950 border border-stone-300 dark:border-stone-700 rounded-lg px-2.5 py-1.5 outline-none focus:border-emerald-500 dark:focus:border-emerald-500 text-stone-800 dark:text-stone-200 placeholder:text-stone-400" />
+          <button id="align-url-load-btn" type="button" title="Load Arabic timing from link" class="flex-shrink-0 text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-stone-100 dark:bg-stone-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 border border-stone-300 dark:border-stone-700 transition-colors">Load</button>
+        </div>
+        <div class="flex items-center gap-2">
+          <input id="tr-audio-url-input" type="url" dir="ltr" placeholder="Paste translation audio link (https://…mp3)" spellcheck="false"
+            class="flex-1 min-w-0 text-sm bg-stone-50 dark:bg-stone-950 border border-stone-300 dark:border-stone-700 rounded-lg px-2.5 py-1.5 outline-none focus:border-emerald-500 dark:focus:border-emerald-500 text-stone-800 dark:text-stone-200 placeholder:text-stone-400" />
+          <button id="tr-audio-url-load-btn" type="button" title="Load translation audio from link" class="flex-shrink-0 text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-stone-100 dark:bg-stone-800 hover:bg-violet-100 dark:hover:bg-violet-900/50 border border-stone-300 dark:border-stone-700 transition-colors">Load</button>
+        </div>
+        <div class="flex items-center gap-2">
+          <input id="tr-align-url-input" type="url" dir="ltr" placeholder="Paste translation timing link (.pb / .json)" spellcheck="false"
+            class="flex-1 min-w-0 text-sm bg-stone-50 dark:bg-stone-950 border border-stone-300 dark:border-stone-700 rounded-lg px-2.5 py-1.5 outline-none focus:border-emerald-500 dark:focus:border-emerald-500 text-stone-800 dark:text-stone-200 placeholder:text-stone-400" />
+          <button id="tr-align-url-load-btn" type="button" title="Load translation timing from link" class="flex-shrink-0 text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-stone-100 dark:bg-stone-800 hover:bg-violet-100 dark:hover:bg-violet-900/50 border border-stone-300 dark:border-stone-700 transition-colors">Load</button>
+        </div>
+      </div>
+      <p class="text-[11px] text-stone-400 dark:text-stone-500 mt-2 font-mono" dir="ltr">Tip: timing (.pb/.json) hosts must allow CORS. Audio streams play directly. Shareable: ?audio=…&align=…&traudio=…&tralign=… <button id="url-copy-share-btn" type="button" class="underline hover:text-emerald-600 dark:hover:text-emerald-400 font-semibold">Copy share link</button></p>
+    </div>
+
+    <!-- Translation Row: text dropdown + local audio pickers -->
+    <div id="translation-row" class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
+
+      <!-- Verse translation text (TOON CDN) -->
+      <div id="tr-text-card" class="relative flex items-center gap-3 bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-700 rounded-xl p-3 shadow-sm">
+        <div class="w-9 h-9 rounded-lg bg-sky-50 dark:bg-sky-950 text-sky-600 dark:text-sky-400 flex items-center justify-center flex-shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5h12M9 3v2c0 4-2.5 7.5-5.5 9m2.5-2c1 2.5 3.5 4.5 7 5m4-15h4m0 0v4m0-4l-5 5"/></svg>
+        </div>
+        <div class="flex-1 min-w-0">
+          <div class="text-xs text-stone-400 dark:text-stone-500 uppercase font-semibold tracking-wider flex items-center justify-between gap-2">
+            <span class="flex items-center gap-1">
+              <span>Translation Text</span>
+              <span id="tr-text-count-badge" class="text-[10px] font-mono text-stone-400 dark:text-stone-500 normal-case"></span>
+            </span>
+            <button id="tr-text-refresh-btn" type="button" title="Fetch latest translation list from repo (refresh)"
+              class="inline-flex items-center gap-1 text-[10px] font-bold text-sky-600 dark:text-sky-400 hover:text-sky-800 dark:hover:text-sky-300 transition-colors">
+              <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+              Refresh
+            </button>
+          </div>
+          <div class="relative mt-1 mb-1">
+            <svg class="w-3.5 h-3.5 text-stone-400 dark:text-stone-500 absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/></svg>
+            <input id="tr-text-search" type="text" dir="ltr" autocomplete="off" spellcheck="false"
+              placeholder="Search translation (e.g. Urdu, English, Taqi)…"
+              class="w-full text-xs bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-700 rounded-lg pl-7 pr-6 py-1 outline-none focus:border-sky-500 dark:focus:border-sky-400 text-stone-800 dark:text-stone-200 placeholder:text-stone-400 transition-colors" />
+            <button id="tr-text-search-clear" type="button" title="Clear search"
+              class="hidden absolute right-1.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 text-xs leading-none px-1">✕</button>
+          </div>
+          <select id="tr-text-select" class="w-full text-sm font-medium bg-white dark:bg-stone-900 text-stone-800 dark:text-stone-100 rounded px-1 py-0.5 truncate outline-none cursor-pointer">
+            <option value="">None</option>
+          </select>
+        </div>
+        <div id="tr-text-results" class="hidden absolute left-0 right-0 top-full mt-1.5 z-40 max-h-64 overflow-y-auto bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl shadow-xl py-1 text-xs"></div>
+      </div>
+
+      <!-- Translation audio file -->
+      <label for="custom-tr-audio-input" id="tr-audio-drop-card" class="relative group cursor-pointer flex items-center gap-3 bg-white dark:bg-stone-900 hover:bg-stone-50 dark:hover:bg-stone-850 border border-stone-300 dark:border-stone-700 hover:border-emerald-500 dark:hover:border-emerald-500 rounded-xl p-3 shadow-sm transition-all">
+        <div class="w-9 h-9 rounded-lg bg-violet-50 dark:bg-violet-950 text-violet-600 dark:text-violet-400 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/></svg>
+        </div>
+        <div class="flex-1 min-w-0">
+          <div class="text-xs text-stone-400 dark:text-stone-500 uppercase font-semibold tracking-wider">Translation Audio</div>
+          <div id="tr-audio-file-label" class="text-sm font-medium text-stone-800 dark:text-stone-200 truncate">Choose translation audio…</div>
+        </div>
+        <input id="custom-tr-audio-input" type="file" accept="audio/*,.mp3,.wav,.opus,.m4a,.flac,.ogg" class="sr-only opacity-0 absolute w-0 h-0 pointer-events-none" />
+      </label>
+
+      <!-- Translation alignment file -->
+      <label for="custom-tr-json-input" id="tr-json-drop-card" class="relative group cursor-pointer flex items-center gap-3 bg-white dark:bg-stone-900 hover:bg-stone-50 dark:hover:bg-stone-850 border border-stone-300 dark:border-stone-700 hover:border-emerald-500 dark:hover:border-emerald-500 rounded-xl p-3 shadow-sm transition-all">
+        <div class="w-9 h-9 rounded-lg bg-violet-50 dark:bg-violet-950 text-violet-600 dark:text-violet-400 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        </div>
+        <div class="flex-1 min-w-0">
+          <div class="text-xs text-stone-400 dark:text-stone-500 uppercase font-semibold tracking-wider">Translation Timing</div>
+          <div id="tr-json-file-label" class="text-sm font-medium text-stone-800 dark:text-stone-200 truncate">Choose translation JSON / PB…</div>
+        </div>
+        <input id="custom-tr-json-input" type="file" accept=".json,.pb,.srt,text/plain,application/octet-stream,application/x-protobuf" class="sr-only opacity-0 absolute w-0 h-0 pointer-events-none" />
+      </label>
+
+    </div>
+
+    <!-- Hidden Native Audio Transports (Arabic + Translation) -->
     <audio id="audio" class="absolute w-0 h-0 overflow-hidden opacity-0 pointer-events-none" preload="metadata"></audio>
+    <audio id="tr-audio" class="absolute w-0 h-0 overflow-hidden opacity-0 pointer-events-none" preload="metadata"></audio>
 
     <!-- Status Bar -->
     <div id="status" class="text-xs text-stone-500 dark:text-stone-400 mb-3 font-mono bg-white dark:bg-stone-900 px-3 py-1.5 rounded-lg border border-stone-200 dark:border-stone-800 flex items-center justify-between shadow-2xs">
@@ -427,12 +712,20 @@
         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zM11 12l9-6v12z"/></svg>
       </button>
 
-      <!-- Playback Rate Button -->
-      <button id="speed-btn"
-        class="flex-shrink-0 text-xs md:text-sm font-medium text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 active:bg-stone-200 dark:active:bg-stone-700
-               rounded-full w-11 h-8 transition-colors">
-        1.0x
-      </button>
+      <!-- Playback Rate Selector -->
+      <div id="speed-container" class="relative flex-shrink-0">
+        <button id="speed-btn" type="button" aria-haspopup="listbox" aria-expanded="false"
+          class="flex items-center justify-center gap-1 text-xs md:text-sm font-medium text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 active:bg-stone-200 dark:active:bg-stone-700
+                 rounded-full min-w-[50px] px-2.5 h-8 transition-colors border border-stone-200/60 dark:border-stone-700/60"
+          title="Playback Speed (Hotkey: [ / ])">
+          <span id="speed-display">1.0x</span>
+          <svg class="w-3 h-3 opacity-60 flex-shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M14.707 12.707a1 1 0 01-1.414 0L10 9.414l-3.293 3.293a1 1 0 01-1.414-1.414l4-4a1 1 0 011.414 0l4 4a1 1 0 010 1.414z" clip-rule="evenodd"/></svg>
+        </button>
+        <div id="speed-menu" class="hidden absolute bottom-full mb-2 left-1/2 -translate-x-1/2 md:translate-x-0 md:left-auto md:right-0 bg-white/95 dark:bg-stone-900/95 backdrop-blur-md rounded-xl shadow-xl border border-stone-200 dark:border-stone-700 py-1.5 min-w-[130px] text-xs md:text-sm font-ui z-50">
+          <div class="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-stone-400 dark:text-stone-500 border-b border-stone-100 dark:border-stone-800">Playback Speed</div>
+          <div id="speed-options" class="py-1 flex flex-col gap-0.5"></div>
+        </div>
+      </div>
     </div>
 
     <div class="text-center mt-1.5">
@@ -445,14 +738,48 @@
   'use strict';
 
   const els = {
+    audioDropCard: document.getElementById('audio-drop-card'),
+    jsonDropCard: document.getElementById('json-drop-card'),
+    trAudioDropCard: document.getElementById('tr-audio-drop-card'),
+    trJsonDropCard: document.getElementById('tr-json-drop-card'),
     customAudioInput: document.getElementById('custom-audio-input'),
     customJsonInput: document.getElementById('custom-json-input'),
     audioFileLabel: document.getElementById('audio-file-label'),
     jsonFileLabel: document.getElementById('json-file-label'),
     audio: document.getElementById('audio'),
+    trAudio: document.getElementById('tr-audio'),
+    audioUrlInput: document.getElementById('audio-url-input'),
+    alignUrlInput: document.getElementById('align-url-input'),
+    trAudioUrlInput: document.getElementById('tr-audio-url-input'),
+    trAlignUrlInput: document.getElementById('tr-align-url-input'),
+    audioUrlLoadBtn: document.getElementById('audio-url-load-btn'),
+    alignUrlLoadBtn: document.getElementById('align-url-load-btn'),
+    trAudioUrlLoadBtn: document.getElementById('tr-audio-url-load-btn'),
+    trAlignUrlLoadBtn: document.getElementById('tr-align-url-load-btn'),
+    urlLoadAllBtn: document.getElementById('url-load-all-btn'),
+    urlCopyShareBtn: document.getElementById('url-copy-share-btn'),
+    trTextCard: document.getElementById('tr-text-card'),
+    trTextSearch: document.getElementById('tr-text-search'),
+    trTextSearchClear: document.getElementById('tr-text-search-clear'),
+    trTextCountBadge: document.getElementById('tr-text-count-badge'),
+    trTextResults: document.getElementById('tr-text-results'),
+    trTextSelect: document.getElementById('tr-text-select'),
+    trTextRefreshBtn: document.getElementById('tr-text-refresh-btn'),
+    trAudioFileLabel: document.getElementById('tr-audio-file-label'),
+    trJsonFileLabel: document.getElementById('tr-json-file-label'),
+    customTrAudioInput: document.getElementById('custom-tr-audio-input'),
+    customTrJsonInput: document.getElementById('custom-tr-json-input'),
+    modeSeg: document.getElementById('mode-seg'),
+    modeArabic: document.getElementById('mode-arabic'),
+    modeTranslation: document.getElementById('mode-translation'),
+    modeBoth: document.getElementById('mode-both'),
     text: document.getElementById('quran-text'),
     status: document.getElementById('status'),
+    speedContainer: document.getElementById('speed-container'),
     speedBtn: document.getElementById('speed-btn'),
+    speedDisplay: document.getElementById('speed-display'),
+    speedMenu: document.getElementById('speed-menu'),
+    speedOptions: document.getElementById('speed-options'),
     autoscroll: document.getElementById('autoscroll-toggle'),
     wordNumbersToggle: document.getElementById('word-numbers-toggle'),
     themeToggleBtn: document.getElementById('theme-toggle-btn'),
@@ -471,11 +798,42 @@
     playPauseBtn: document.getElementById('play-pause-btn'),
     playIcon: document.getElementById('play-icon'),
     pauseIcon: document.getElementById('pause-icon'),
+    syncOffsetMinus: document.getElementById('sync-offset-minus'),
+    syncOffsetPlus: document.getElementById('sync-offset-plus'),
+    syncOffsetDisplay: document.getElementById('sync-offset-display'),
+    hfReciterCard: document.getElementById('hf-reciter-card'),
+    hfReciterSelect: document.getElementById('hf-reciter-select'),
+    hfFolderInput: document.getElementById('hf-folder-input'),
+    hfSurahSelect: document.getElementById('hf-surah-select'),
+    hfLoadSurahBtn: document.getElementById('hf-load-surah-btn'),
+    hfVerseInfoBar: document.getElementById('hf-verse-info-bar'),
+    hfInfoSurahLabel: document.getElementById('hf-info-surah-label'),
+    hfInfoVerseLabel: document.getElementById('hf-info-verse-label'),
+    hfInfoDurationLabel: document.getElementById('hf-info-duration-label'),
+    hfPrevVerseBtn: document.getElementById('hf-prev-verse-btn'),
+    hfNextVerseBtn: document.getElementById('hf-next-verse-btn'),
   };
 
   const REPEAT_JUMP_LEAD_SEC = 5;
-  const SPEEDS = [1.0, 1.25, 1.5, 0.75];
-  let speedIdx = 0;
+  const SPEEDS = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
+  let speedIdx = 1; // 1.0x default
+
+  // Sync calibration offset in milliseconds (default +150ms lead-in compensates for acoustic speech attack / CTC peak delay)
+  let syncOffsetMs = 150;
+  try {
+    const savedSync = localStorage.getItem('quran_player_sync_offset');
+    if (savedSync !== null) {
+      const parsed = parseInt(savedSync, 10);
+      if (!isNaN(parsed)) syncOffsetMs = parsed;
+    }
+  } catch (e) {}
+
+  function updateSyncOffsetUI() {
+    if (els.syncOffsetDisplay) {
+      const sign = syncOffsetMs > 0 ? '+' : '';
+      els.syncOffsetDisplay.textContent = `${sign}${syncOffsetMs}ms`;
+    }
+  }
 
   let words = [];
   let wordEls = [];
@@ -484,6 +842,590 @@
   let displayWords = [];
   let repeatSites = [];
   let totalDuration = 0;
+
+  // --- Hugging Face Verse-by-Verse Reciter Engine ---
+  const SURAH_NAMES = [
+    "1. Al-Fatihah (الفاتحة)", "2. Al-Baqarah (البقرة)", "3. Ali 'Imran (آل عمران)", "4. An-Nisa (النساء)",
+    "5. Al-Ma'idah (المائدة)", "6. Al-An'am (الأنعام)", "7. Al-A'raf (الأعراف)", "8. Al-Anfal (الأنفال)",
+    "9. At-Tawbah (التوبة)", "10. Yunus (يونس)", "11. Hud (هود)", "12. Yusuf (يوسف)",
+    "13. Ar-Ra'd (الرعد)", "14. Ibrahim (إبراهيم)", "15. Al-Hijr (الحجر)", "16. An-Nahl (النحل)",
+    "17. Al-Isra (الإسراء)", "18. Al-Kahf (الكهف)", "19. Maryam (مريم)", "20. Ta-Ha (طه)",
+    "21. Al-Anbiya (الأنبياء)", "22. Al-Hajj (الحج)", "23. Al-Mu'minun (المؤمنون)", "24. An-Nur (النور)",
+    "25. Al-Furqan (الفرقان)", "26. Ash-Shu'ara (الشعراء)", "27. An-Naml (النمل)", "28. Al-Qasas (القصص)",
+    "29. Al-'Ankabut (العنكبوت)", "30. Ar-Rum (الروم)", "31. Luqman (لقمان)", "32. As-Sajdah (السجدة)",
+    "33. Al-Ahzab (الأحزاب)", "34. Saba (سبأ)", "35. Fatir (فاطر)", "36. Ya-Sin (يس)",
+    "37. As-Saffat (الصافات)", "38. Sad (ص)", "39. Az-Zumar (الزمر)", "40. Ghafir (غافر)",
+    "41. Fussilat (فصلت)", "42. Ash-Shura (الشورى)", "43. Az-Zukhruf (الزخرف)", "44. Ad-Dukhan (الدخان)",
+    "45. Al-Jathiyah (الجاثية)", "46. Al-Ahqaf (الأحقاف)", "47. Muhammad (محمد)", "48. Al-Fath (الفتح)",
+    "49. Al-Hujurat (الحجرات)", "50. Qaf (ق)", "51. Adh-Dhariyat (الذاريات)", "52. At-Tur (الطور)",
+    "53. An-Najm (النجم)", "54. Al-Qamar (القمر)", "55. Ar-Rahman (الرحمن)", "56. Al-Waqi'ah (الواقعة)",
+    "57. Al-Hadid (الحديد)", "58. Al-Mujadila (المجادلة)", "59. Al-Hashr (الحشر)", "60. Al-Mumtahanah (الممتحنة)",
+    "61. As-Saff (الصف)", "62. Al-Jumu'ah (الجمعة)", "63. Al-Munafiqun (المنافقون)", "64. At-Taghabun (التغابن)",
+    "65. At-Talaq (الطلاق)", "66. At-Tahrim (التحريم)", "67. Al-Mulk (الملك)", "68. Al-Qalam (القلم)",
+    "69. Al-Haqqah (الحاقة)", "70. Al-Ma'arij (المعارج)", "71. Nuh (نوح)", "72. Al-Jinn (الجن)",
+    "73. Al-Muzzammil (المزمل)", "74. Al-Muddaththir (المدثر)", "75. Al-Qiyamah (القيامة)", "76. Al-Insan (الإنسان)",
+    "77. Al-Mursalat (المرسلات)", "78. An-Naba (النبأ)", "79. An-Nazi'at (النازعات)", "80. 'Abasa (عبس)",
+    "81. At-Takwir (التكوير)", "82. Al-Infitar (الانفطار)", "83. Al-Mutaffifin (المطففين)", "84. Al-Inshiqaq (الانشقاق)",
+    "85. Al-Buruj (البروج)", "86. At-Tariq (الطارق)", "87. Al-A'la (الأعلى)", "88. Al-Ghashiyah (الغاشية)",
+    "89. Al-Fajr (الفجر)", "90. Al-Balad (البلد)", "91. Ash-Shams (الشمس)", "92. Al-Layl (الليل)",
+    "93. Ad-Duha (الضحى)", "94. Ash-Sharh (الشرح)", "95. At-Tin (التين)", "96. Al-'Alaq (العلق)",
+    "97. Al-Qadr (القدر)", "98. Al-Bayyinah (البينة)", "99. Az-Zalzalah (الزلزلة)", "100. Al-'Adiyat (العاديات)",
+    "101. Al-Qari'ah (القارعة)", "102. At-Takathur (التكاثر)", "103. Al-'Asr (العصر)", "104. Al-Humazah (الهمزة)",
+    "105. Al-Fil (الفيل)", "106. Quraysh (قريش)", "107. Al-Ma'un (الماعون)", "108. Al-Kawthar (الكوثر)",
+    "109. Al-Kafirun (الكافرون)", "110. An-Nasr (النصر)", "111. Al-Masad (المسد)", "112. Al-Ikhlas (الإخلاص)",
+    "113. Al-Falaq (الفلق)", "114. An-Nas (الناس)"
+  ];
+
+  const HF_POPULAR_RECITERS = [
+    { name: "Maher Al Muaiqly (Murattal)", slug: "maher-al-muaiqly-murattal" },
+    { name: "Mishari Rashid Al Afasy (Murattal)", slug: "mishari-rashid-al-afasy-murattal" },
+    { name: "Abdul Rahman Al Sudais (Murattal)", slug: "abdul-rahman-al-sudais-murattal" },
+    { name: "Muhammad Siddiq Al Minshawi (Murattal)", slug: "muhammad-siddiq-al-minshawi-murattal" },
+    { name: "Muhammad Siddiq Al Minshawi (Kids)", slug: "muhammad-siddiq-al-minshawi-kids" },
+    { name: "Mahmoud Khalil Al Husary (Murattal)", slug: "mahmoud-khalil-al-husary-murattal" },
+    { name: "Mahmoud Khalil Al Husary (Mujawwad)", slug: "mahmoud-khalil-al-husary-mujawwad" },
+    { name: "Mahmoud Khalil Al Husary (Mualim)", slug: "mahmoud-khalil-al-husary-mualim" },
+    { name: "Saad Al Ghamdi (Murattal)", slug: "saad-al-ghamdi-murattal" },
+    { name: "Saud Al Shuraim (Murattal)", slug: "saud-al-shuraim-murattal" },
+    { name: "Abu Bakr Al Shatri (Murattal)", slug: "abu-bakr-al-shatri-murattal" },
+    { name: "Yasser Al Dosari (Murattal)", slug: "yasser-al-dosari-murattal" },
+    { name: "Nasser Al Qatami (Murattal)", slug: "nasser-al-qatami-murattal" },
+    { name: "Ali Abdur-Rahman al-Huthaify (Murattal)", slug: "ali-abdur-rahman-al-huthaify-murattal" },
+    { name: "Fares Abbad (Murattal)", slug: "fares-abbad-murattal" },
+    { name: "Muhammad Jibreel (Murattal)", slug: "muhammad-jibreel-murattal" },
+    { name: "Muhammad Al Luhaidan (Murattal)", slug: "muhammad-al-luhaidan-murattal" },
+    { name: "Khalid Al Jalil (Murattal)", slug: "khalid-al-jalil-murattal" },
+    { name: "Idris Abkar (Murattal)", slug: "idris-abkar-murattal" },
+    { name: "Ahmad Alnufais (Murattal)", slug: "ahmad-alnufais-murattal" },
+    { name: "Salah Bukhatir (Murattal)", slug: "salah-bukhatir-murattal" },
+    { name: "Hani Ar Rifai (Murattal)", slug: "hani-ar-rifai-murattal" },
+    { name: "Bandar Baleela (Murattal)", slug: "bandar-baleela-murattal" },
+    { name: "Abdullah Basfar (Murattal)", slug: "abdullah-basfar-murattal" },
+    { name: "Abdullah Awad al-Juhani (Murattal)", slug: "abdullah-awad-al-juhani-murattal" },
+    { name: "Raad Mohammad Al Kurdi (Murattal)", slug: "raad-mohammad-al-kurdi-murattal" },
+    { name: "Noreen Muhammad Siddiq (Murattal)", slug: "noreen-muhammad-siddiq-murattal" },
+    { name: "Peshawa Qadir al-Kurdi (Murattal)", slug: "peshawa-qadir-al-kurdi-murattal" },
+    { name: "Qari Bilal Muaz (Murattal)", slug: "qari-bilal-muaz-murattal" },
+    { name: "Sahl Yasin (Murattal)", slug: "sahl-yasin-murattal" },
+    { name: "Salah al-Budair (Murattal)", slug: "salah-al-budair-murattal" },
+    { name: "Tawfeeq bin Saeed As Sawaaigh (Murattal)", slug: "tawfeeq-bin-saeed-as-sawaaigh-murattal" },
+    { name: "Wadee Hammadi Al Yamani (Murattal)", slug: "wadee-hammadi-al-yamani-murattal" }
+  ];
+
+  let isVerseAudioMode = false;
+  let versePlaylist = []; // [{ aya, audioFileName, startSec, endSec, durationSec, url }]
+  let currentVerseIdx = -1;
+  let activeHfFolder = '';
+  let activeHfSurah = 0;
+  let preloadAudio = null;
+  let isTransitioningVerse = false;
+
+  function slugifyFolderName(name) {
+    if (!name) return '';
+    const match = HF_POPULAR_RECITERS.find(r => r.name.toLowerCase() === name.toLowerCase());
+    if (match) return match.slug;
+    return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  }
+
+  function getArabicCurrentTime() {
+    if (isVerseAudioMode && currentVerseIdx >= 0 && versePlaylist[currentVerseIdx]) {
+      return versePlaylist[currentVerseIdx].startSec + (els.audio.currentTime || 0);
+    }
+    return els.audio.currentTime || 0;
+  }
+
+  function seekToGlobalArabicTime(targetSec, playAfterSeek = true) {
+    if (!isVerseAudioMode || versePlaylist.length === 0) {
+      els.audio.currentTime = Math.max(0, targetSec);
+      if (playAfterSeek) els.audio.play().catch(() => {});
+      return;
+    }
+    const maxDur = totalDuration > 0 ? totalDuration : (versePlaylist[versePlaylist.length - 1]?.endSec || 0);
+    targetSec = Math.max(0, Math.min(maxDur, targetSec));
+
+    let targetIdx = versePlaylist.findIndex(v => targetSec >= v.startSec && targetSec < v.endSec);
+    if (targetIdx === -1) {
+      if (targetSec >= (versePlaylist[versePlaylist.length - 1]?.endSec || 0)) {
+        targetIdx = versePlaylist.length - 1;
+      } else {
+        targetIdx = 0;
+      }
+    }
+    const verse = versePlaylist[targetIdx];
+    const offsetWithinVerse = Math.max(0, targetSec - verse.startSec);
+
+    clearHighlightQueue();
+    activeCueIdx = -1;
+    lastAudioTime = targetSec;
+
+    if (currentVerseIdx === targetIdx && els.audio.src.includes(verse.audioFileName)) {
+      els.audio.currentTime = offsetWithinVerse;
+      if (playAfterSeek) els.audio.play().catch(() => {});
+    } else {
+      loadAndPlayVerse(targetIdx, offsetWithinVerse, playAfterSeek);
+    }
+    updateVerseStatusDisplay();
+    onTimeUpdate(true);
+    updateTimelinePlayhead();
+  }
+
+  function loadAndPlayVerse(verseIdx, startOffset = 0, autoPlay = true) {
+    if (verseIdx < 0 || verseIdx >= versePlaylist.length) return;
+    currentVerseIdx = verseIdx;
+    const verse = versePlaylist[verseIdx];
+    isTransitioningVerse = true;
+
+    els.audio.src = verse.url;
+    els.audioFileLabel.textContent = `${activeHfFolder || 'Verse Audio'} — ${verse.audioFileName} (Verse ${verse.aya}/${versePlaylist.length})`;
+
+    const seekAndPlay = () => {
+      try {
+        if (startOffset > 0) els.audio.currentTime = startOffset;
+      } catch (e) {}
+      if (autoPlay) els.audio.play().catch(() => {});
+      isTransitioningVerse = false;
+    };
+
+    if (startOffset > 0) {
+      const onLoaded = () => {
+        els.audio.removeEventListener('loadedmetadata', onLoaded);
+        seekAndPlay();
+      };
+      els.audio.addEventListener('loadedmetadata', onLoaded);
+    } else {
+      if (autoPlay) els.audio.play().catch(() => {});
+      isTransitioningVerse = false;
+    }
+
+    preloadNextVerse(verseIdx + 1);
+    updateVerseStatusDisplay();
+  }
+
+  function preloadNextVerse(nextIdx) {
+    if (nextIdx >= 0 && nextIdx < versePlaylist.length) {
+      if (!preloadAudio) preloadAudio = new Audio();
+      preloadAudio.preload = 'auto';
+      preloadAudio.src = versePlaylist[nextIdx].url;
+      preloadAudio.load();
+    }
+  }
+
+  function updateVerseStatusDisplay() {
+    if (!isVerseAudioMode || !els.hfVerseInfoBar || currentVerseIdx < 0) return;
+    els.hfVerseInfoBar.classList.remove('hidden');
+    const curV = versePlaylist[currentVerseIdx];
+    const sName = SURAH_NAMES[activeHfSurah - 1] || `Surah ${activeHfSurah}`;
+    if (els.hfInfoSurahLabel) els.hfInfoSurahLabel.textContent = sName;
+    if (els.hfInfoVerseLabel) els.hfInfoVerseLabel.textContent = `Verse ${curV ? curV.aya : 1}/${versePlaylist.length} (${curV ? curV.audioFileName : ''})`;
+    if (els.hfInfoDurationLabel) els.hfInfoDurationLabel.textContent = `Full Surah: ${formatSec(totalDuration, totalDuration >= 3600)}`;
+  }
+
+  async function fetchSurahTimingJson(folderName, surahNum) {
+    const s3 = String(surahNum).padStart(3, '0');
+    const slug = slugifyFolderName(folderName);
+    const hfBase = `https://huggingface.co/datasets/zaibihassan/Quranic-Recitation-Data/resolve/main/${encodeURIComponent(folderName)}/Verses/${s3}/${s3}.json`;
+
+    const urlsToTry = [
+      `/recitation-data/${encodeURIComponent(folderName)}/Full Surah/${s3}/${s3}.json`,
+      `/recitation-data/${encodeURIComponent(folderName)}/Verses/${s3}/${s3}.json`,
+      `/recitation-data/${encodeURIComponent(folderName)}/${s3}/${s3}.json`,
+      `/recitation-data/${encodeURIComponent(folderName)}/${s3}/${s3}.pb`,
+      slug ? `https://cdn.mualim.app/${slug}/Verses/${s3}/${s3}.json` : null,
+      `/proxy?url=${encodeURIComponent(hfBase)}`,
+      hfBase,
+      `https://corsproxy.io/?url=${encodeURIComponent(hfBase)}`
+    ].filter(Boolean);
+
+    let lastError = null;
+    for (const url of urlsToTry) {
+      try {
+        const resp = await fetch(url, { cache: 'no-store' });
+        if (resp.ok) {
+          const text = await resp.text();
+          if (text && (text.trim().startsWith('{') || text.trim().startsWith('['))) {
+            return { text, url };
+          }
+        }
+      } catch (err) {
+        lastError = err;
+      }
+    }
+    throw lastError || new Error(`Could not fetch timing JSON for ${folderName} Surah ${s3}`);
+  }
+
+  function resolveVerseAudioUrl(folderName, s3, audioFileName, hasLocal = false) {
+    if (hasLocal) {
+      return `/recitation-data/${encodeURIComponent(folderName)}/Verses/${s3}/${audioFileName}`;
+    }
+    const slug = slugifyFolderName(folderName);
+    if (slug) {
+      return `https://cdn.mualim.app/${slug}/Verses/${s3}/${audioFileName}`;
+    }
+    return `https://huggingface.co/datasets/zaibihassan/Quranic-Recitation-Data/resolve/main/${encodeURIComponent(folderName)}/Verses/${s3}/${audioFileName}`;
+  }
+
+  async function loadHfVerseSurah(folderName, surahNum, autoPlay = false) {
+    surahNum = parseInt(surahNum, 10);
+    if (isNaN(surahNum) || surahNum < 1 || surahNum > 114) {
+      alert("Please select a valid Surah (1 to 114).");
+      return;
+    }
+    folderName = (folderName || '').trim();
+    if (!folderName) {
+      alert("Please select or enter an HF reciter folder name.");
+      return;
+    }
+
+    const s3 = String(surahNum).padStart(3, '0');
+    if (els.hfLoadSurahBtn) {
+      els.hfLoadSurahBtn.disabled = true;
+      els.hfLoadSurahBtn.classList.add('opacity-75');
+    }
+    els.status.innerHTML = `<span>Fetching Surah ${s3} timing data for <strong>${folderName}</strong>…</span>`;
+
+    try {
+      const { text: jsonText, url: fetchedUrl } = await fetchSurahTimingJson(folderName, surahNum);
+      const parsedList = parseJsonOrSrtText(jsonText);
+      if (!parsedList || parsedList.length === 0) {
+        throw new Error("No words parsed from timing file.");
+      }
+
+      // Check if local full-surah audio exists on server
+      const localFullCandidates = [
+        `/recitation-data/${encodeURIComponent(folderName)}/Full Surah/${s3}/${s3}.opus`,
+        `/recitation-data/${encodeURIComponent(folderName)}/${s3}/${s3}.opus`,
+        `/recitation-data/${encodeURIComponent(folderName)}/Full Surah/${s3}/${s3}.mp3`,
+        `/recitation-data/${encodeURIComponent(folderName)}/${s3}/${s3}.mp3`
+      ];
+      let foundFullAudioUrl = null;
+      for (const u of localFullCandidates) {
+        try {
+          const headResp = await fetch(u, { method: 'HEAD' });
+          if (headResp.ok) { foundFullAudioUrl = u; break; }
+        } catch (e) {}
+      }
+
+      if (foundFullAudioUrl) {
+        isVerseAudioMode = false;
+        versePlaylist = [];
+        currentVerseIdx = -1;
+        totalDuration = 0;
+        if (els.hfVerseInfoBar) els.hfVerseInfoBar.classList.add('hidden');
+        if (playMode === 'translation') setPlayMode('arabic');
+        els.audio.src = foundFullAudioUrl;
+        els.audio.load();
+        els.audioFileLabel.textContent = `${folderName} — ${s3}.opus (Local Full Surah)`;
+        applyAlignmentRecords(parsedList, `${folderName} — Surah ${s3} (Local Full Surah)`);
+        if (autoPlay) els.audio.play().catch(() => {});
+        if (els.trTextSelect && els.trTextSelect.value) refreshTrText(true);
+        els.status.innerHTML = `<span>Loaded local full-surah audio & alignment for <strong class="text-stone-800 dark:text-stone-200">${folderName}</strong> (Surah ${s3}, ${words.length} words, <strong class="text-amber-700 dark:text-amber-400">${repeatSites.length}</strong> repeat site${repeatSites.length === 1 ? '' : 's'})</span>`;
+        return;
+      }
+
+      // Check if local verse audio exists
+      let hasLocalVerseAudio = false;
+      try {
+        const testVerseUrl = `/recitation-data/${encodeURIComponent(folderName)}/Verses/${s3}/${s3}001.opus`;
+        const testResp = await fetch(testVerseUrl, { method: 'HEAD' });
+        if (testResp.ok) hasLocalVerseAudio = true;
+      } catch (e) {}
+
+      const json = JSON.parse(jsonText.replace(/:\s*Infinity\b/g, ': null').replace(/:\s*-Infinity\b/g, ': null').replace(/:\s*NaN\b/g, ': null'));
+      activeHfFolder = folderName;
+      activeHfSurah = surahNum;
+
+      const surahDurationSec = (json.metadata?.duration_ms || json.metadata?.audio_duration_ms || json.metadata?.full_surah_duration_ms || 0) / 1000;
+
+      versePlaylist = (json.verses || []).map(v => {
+        const aya = v.verseId ?? Number((v.key || '1:1').split(':')[1]) ?? 1;
+        const audioFileName = v.audioFile || `${s3}${String(aya).padStart(3, '0')}.opus`;
+        const startSec = Number(v.surahStartMs || 0) / 1000;
+        const durSec = Number(v.duration_ms || (v.surahEndMs ? v.surahEndMs - v.surahStartMs : 0)) / 1000;
+        const endSec = v.surahEndMs ? Number(v.surahEndMs) / 1000 : (startSec + durSec);
+        const audioUrl = resolveVerseAudioUrl(folderName, s3, audioFileName, hasLocalVerseAudio);
+        return {
+          aya,
+          audioFileName,
+          startSec,
+          endSec,
+          durationSec: durSec,
+          url: audioUrl
+        };
+      });
+
+      isVerseAudioMode = true;
+      currentVerseIdx = 0;
+      const lastV = versePlaylist[versePlaylist.length - 1];
+      totalDuration = surahDurationSec > 0 ? surahDurationSec : (lastV ? lastV.endSec : 1);
+
+      applyAlignmentRecords(parsedList, `${folderName} — Surah ${s3} (${versePlaylist.length} verses)`);
+
+      // Load verse 1
+      loadAndPlayVerse(0, 0, autoPlay);
+
+      // Refresh translation text if translation selected
+      if (els.trTextSelect && els.trTextSelect.value) refreshTrText(true);
+
+      els.status.innerHTML = `<span>Loaded <strong class="text-stone-800 dark:text-stone-200">Surah ${s3}</strong> for <strong>${folderName}</strong> (${versePlaylist.length} verses, ${words.length} words, <strong class="text-amber-700 dark:text-amber-400">${repeatSites.length}</strong> repeat site${repeatSites.length === 1 ? '' : 's'}, ${formatSec(totalDuration, totalDuration >= 3600)})</span>`;
+    } catch (err) {
+      els.status.innerHTML = `<span class="text-rose-600 dark:text-rose-400">Failed to load Surah ${s3} for ${folderName}: ${err.message}</span>`;
+      console.error(err);
+    } finally {
+      if (els.hfLoadSurahBtn) {
+        els.hfLoadSurahBtn.disabled = false;
+        els.hfLoadSurahBtn.classList.remove('opacity-75');
+      }
+    }
+  }
+
+  function initHfReciterControls() {
+    if (!els.hfReciterSelect || !els.hfSurahSelect) return;
+
+    // Populate Surahs
+    els.hfSurahSelect.innerHTML = '';
+    SURAH_NAMES.forEach((name, idx) => {
+      const opt = document.createElement('option');
+      opt.value = idx + 1;
+      opt.textContent = name;
+      els.hfSurahSelect.appendChild(opt);
+    });
+
+    // Populate Reciter presets
+    els.hfReciterSelect.innerHTML = '';
+    HF_POPULAR_RECITERS.forEach((rec, idx) => {
+      const opt = document.createElement('option');
+      opt.value = rec.name;
+      opt.textContent = rec.name;
+      els.hfReciterSelect.appendChild(opt);
+    });
+    const customOpt = document.createElement('option');
+    customOpt.value = 'custom';
+    customOpt.textContent = 'Custom HF Folder…';
+    els.hfReciterSelect.appendChild(customOpt);
+
+    // Initial values
+    els.hfReciterSelect.value = "Maher Al Muaiqly (Murattal)";
+    if (els.hfFolderInput) els.hfFolderInput.value = "Maher Al Muaiqly (Murattal)";
+    els.hfSurahSelect.value = 1;
+
+    els.hfReciterSelect.addEventListener('change', () => {
+      const val = els.hfReciterSelect.value;
+      if (val === 'custom') {
+        if (els.hfFolderInput) {
+          els.hfFolderInput.value = '';
+          els.hfFolderInput.focus();
+        }
+      } else {
+        if (els.hfFolderInput) els.hfFolderInput.value = val;
+      }
+    });
+
+    els.hfFolderInput?.addEventListener('input', () => {
+      const val = els.hfFolderInput.value.trim();
+      const match = HF_POPULAR_RECITERS.find(r => r.name.toLowerCase() === val.toLowerCase());
+      if (match) {
+        els.hfReciterSelect.value = match.name;
+      } else {
+        els.hfReciterSelect.value = 'custom';
+      }
+    });
+
+    els.hfLoadSurahBtn?.addEventListener('click', () => {
+      const folder = (els.hfFolderInput?.value || els.hfReciterSelect.value || '').trim();
+      const surah = parseInt(els.hfSurahSelect.value, 10);
+      loadHfVerseSurah(folder, surah, false);
+    });
+
+    els.hfPrevVerseBtn?.addEventListener('click', () => {
+      if (!isVerseAudioMode || currentVerseIdx <= 0) return;
+      loadAndPlayVerse(currentVerseIdx - 1, 0, !els.audio.paused);
+      onTimeUpdate(true);
+      updateTimelinePlayhead();
+    });
+
+    els.hfNextVerseBtn?.addEventListener('click', () => {
+      if (!isVerseAudioMode || currentVerseIdx + 1 >= versePlaylist.length) return;
+      loadAndPlayVerse(currentVerseIdx + 1, 0, !els.audio.paused);
+      onTimeUpdate(true);
+      updateTimelinePlayhead();
+    });
+  }
+
+  // --- Translation track state (dual-audio engine) ---
+  let playMode = 'arabic'; // 'arabic' | 'translation' | 'both'
+  let trWords = [];        // normalized translation cues (same shape as words)
+  let trWordEls = [];
+  let trCueToDisplayIdx = [];
+  let trDisplayWords = [];
+  let trTotalDuration = 0;
+  let trVerseText = {};    // aya -> verse translation string (TOON)
+  let trDirMap = {};         // TOON slug -> 'rtl' | 'ltr' (from translations.toon index)
+  let trActiveCueIdx = -1;
+  let trLastAudioTime = -1;
+  let trHighlightQueue = [];
+  let trLastHighlightTime = 0;
+  let bothPhase = 'arabic';   // 'arabic' | 'translation' — which audio is leading in Both mode
+  let bothAya = null;         // ayah currently being played in Both mode
+  let bothSuppressEvents = false;
+
+  function ayaOfCue(cue) { return cue ? cue.aya : null; }
+  function cuesForAya(list, aya) { return list.filter(c => c.aya === aya); }
+  function ayaStartTime(list, aya) {
+    const cs = cuesForAya(list, aya);
+    return cs.length ? cs[0].start : 0;
+  }
+  function ayaEndTime(list, aya) {
+    const cs = cuesForAya(list, aya);
+    return cs.length ? cs[cs.length - 1].end : 0;
+  }
+  function ayaPlayStartTime(list, aya) {
+    const cs = cuesForAya(list, aya);
+    if (!cs.length) return 0;
+    const all = sortedAyahs(list);
+    const idx = all.indexOf(aya);
+    let minStart = 0;
+    if (idx > 0) {
+      const prevAya = all[idx - 1];
+      const prevEnd = ayaEndTime(list, prevAya);
+      minStart = prevEnd > 0 ? prevEnd + 0.05 : 0;
+    }
+    return Math.max(minStart, cs[0].start - 0.25);
+  }
+  function sortedAyahs(list) {
+    const pool = list || (playMode === 'translation' ? trWords : words);
+    const s = new Set(pool.map(w => w.aya));
+    return [...s].sort((a, b) => a - b);
+  }
+  function nextAyaAfter(aya, list) {
+    const all = sortedAyahs(list);
+    for (const a of all) if (a > aya) return a;
+    return null;
+  }
+  function trHasAya(aya) { return trWords.some(c => c.aya === aya); }
+
+  function setPlayMode(mode) {
+    const wasPlaying = !els.audio.paused || !els.trAudio.paused;
+    bothSuppressEvents = true;
+    try { els.audio.pause(); } catch (e) {}
+    try { els.trAudio.pause(); } catch (e) {}
+    bothSuppressEvents = false;
+    playMode = mode;
+    bothPhase = 'arabic';
+    bothAya = null;
+    trActiveCueIdx = -1;
+    trHighlightQueue = [];
+    clearHighlightQueue();
+    activeCueIdx = -1;
+    currentIdx = -1;
+    for (const b of [els.modeArabic, els.modeTranslation, els.modeBoth]) b?.classList.remove('active');
+    ({ arabic: els.modeArabic, translation: els.modeTranslation, both: els.modeBoth })[mode]?.classList.add('active');
+    localStorage.setItem('quran_player_mode', mode);
+    updateTimelinePlayhead();
+    renderText();
+    const ready = mode === 'arabic' ? words.length > 0
+      : mode === 'translation' ? trWords.length > 0
+      : (words.length > 0 && trWords.length > 0);
+    els.status.innerHTML = `<span>Mode: <strong class="text-stone-800 dark:text-stone-200">${mode}</strong>` +
+      (ready ? '' : ` — <span class="text-amber-700 dark:text-amber-400">${mode === 'arabic' ? 'load Arabic audio + timing' : mode === 'translation' ? 'load translation audio + timing' : 'load BOTH Arabic and translation tracks'}</span>`) + `</span>`;
+    if (wasPlaying) startFromAya(currentAyaGuess() ?? sortedAyahs()[0]);
+  }
+  function currentAyaGuess() {
+    const t = getArabicCurrentTime();
+    const i = findWordIndexAtTime(t);
+    if (i >= 0) return words[i].aya;
+    return null;
+  }
+
+  // Start playback of a given ayah respecting the current mode
+  function startFromAya(aya) {
+    if (aya == null) return;
+    clearHighlightQueue();
+    trHighlightQueue = [];
+    if (playMode === 'translation') {
+      if (!trHasAya(aya)) { const nx = nextAyaAfter(aya); if (nx == null) return; return startFromAya(nx); }
+      bothAya = aya; bothPhase = 'translation';
+      els.trAudio.currentTime = Math.max(0, ayaPlayStartTime(trWords, aya));
+      els.trAudio.play().catch(() => {});
+    } else if (playMode === 'both') {
+      bothAya = aya; bothPhase = 'arabic';
+      const seekTime = Math.max(0, ayaPlayStartTime(words, aya));
+      if (isVerseAudioMode && versePlaylist.length > 0) {
+        seekToGlobalArabicTime(seekTime, true);
+      } else {
+        els.audio.currentTime = seekTime;
+        els.audio.play().catch(() => {});
+      }
+    } else {
+      bothAya = aya; bothPhase = 'arabic';
+      const seekTime = Math.max(0, ayaPlayStartTime(words, aya));
+      if (isVerseAudioMode && versePlaylist.length > 0) {
+        seekToGlobalArabicTime(seekTime, true);
+      } else {
+        els.audio.currentTime = seekTime;
+        els.audio.play().catch(() => {});
+      }
+    }
+  }
+
+  // Both-mode sequencer: called on rAF/timeupdate while playing
+  function bothSequencerTick() {
+    if (playMode !== 'both' || bothAya == null) return;
+    if (bothPhase === 'arabic' && !els.audio.paused) {
+      const end = ayaEndTime(words, bothAya);
+      const curArabic = getArabicCurrentTime();
+      if (curArabic >= end - 0.03) {
+        if (trHasAya(bothAya)) {
+          bothSuppressEvents = true;
+          try { els.audio.pause(); } catch (e) {}
+          bothSuppressEvents = false;
+          setCurrentHighlight(-1);
+          activeCueIdx = -1; lastAudioTime = -1;
+          trHighlightQueue = [];
+          trActiveCueIdx = -1; trLastAudioTime = -1;
+          clearHighlightQueue();
+          bothPhase = 'translation';
+          els.trAudio.currentTime = Math.max(0, ayaPlayStartTime(trWords, bothAya));
+          els.trAudio.play().catch(() => {});
+        } else {
+          const nx = nextAyaAfter(bothAya);
+          if (nx == null) { try { els.audio.pause(); } catch (e) {} bothAya = null; return; }
+          bothAya = nx;
+          const seekTime = Math.max(0, ayaPlayStartTime(words, nx));
+          if (isVerseAudioMode && versePlaylist.length > 0) {
+            seekToGlobalArabicTime(seekTime, true);
+          } else {
+            els.audio.currentTime = seekTime;
+          }
+        }
+      }
+    } else if (bothPhase === 'translation' && !els.trAudio.paused) {
+      const end = ayaEndTime(trWords, bothAya);
+      if (els.trAudio.currentTime >= end - 0.03) {
+        const nx = nextAyaAfter(bothAya);
+        if (nx == null) { try { els.trAudio.pause(); } catch (e) {} bothAya = null; return; }
+        bothSuppressEvents = true;
+        try { els.trAudio.pause(); } catch (e) {}
+        bothSuppressEvents = false;
+        trHighlightQueue = [];
+        trActiveCueIdx = -1; trLastAudioTime = -1;
+        setTrCurrentHighlight(-1);
+        bothAya = nx; bothPhase = 'arabic';
+        const seekTime = Math.max(0, ayaPlayStartTime(words, nx));
+        if (isVerseAudioMode && versePlaylist.length > 0) {
+          seekToGlobalArabicTime(seekTime, true);
+        } else {
+          els.audio.currentTime = seekTime;
+          els.audio.play().catch(() => {});
+        }
+      }
+    }
+  }
+
+  function activeAudioEl() {
+    if (playMode === 'translation') return els.trAudio;
+    if (playMode === 'both') return bothPhase === 'translation' ? els.trAudio : els.audio;
+    return els.audio;
+  }
 
   // --- Theme Management ---
   function toggleTheme() {
@@ -531,7 +1473,7 @@
   function normalizeWordRecords(rawList) {
     let currentAya = null;
     let wordInAyaCounter = 1;
-    return rawList.map((r) => {
+    const recs = rawList.map((r) => {
       const start = Number(r.start_time_sec ?? r.start_sec ?? r.start ?? 0);
       const end = Number(r.end_time_sec ?? r.end_sec ?? r.end ?? (start + 0.5));
       const word = String(r.word ?? r.text ?? '').trim();
@@ -548,6 +1490,13 @@
       const is_repeat = Boolean(r.is_repeat ?? false);
       return { word, start, end, aya, sura, wi, is_repeat };
     }).filter(r => r.word.length > 0);
+    // Stable chronological sort. Cross-verse repeats (e.g. Surah 12 reciter
+    // order V70 -> V71 -> V71 -> V72 -> V70w9-15 -> V71 -> V72) are stored
+    // under their own ayah but spoken later; the highlight binary search in
+    // findWordIndexAtTime requires time-ordered cues. Sort is stable so
+    // same-verse order is preserved (Array.prototype.sort is stable).
+    recs.sort((a, b) => (a.start - b.start) || (a.end - b.end));
+    return recs;
   }
 
   function parseSrtText(srtContent) {
@@ -597,89 +1546,218 @@
   }
 
   function buildDisplayMapping(wordList) {
-    const disp = [];
-    const mapping = new Array(wordList.length);
-    const seenAyahWord = new Map();
+    if (!wordList || wordList.length === 0) {
+      return { displayWords: [], cueToDisplayIdx: [] };
+    }
+
+    // Visual Quran display must ALWAYS strictly follow canonical Quranic order:
+    // sorted ascending by Ayah (aya), and within each Ayah, sorted ascending by canonical word index (wi: 1..N).
+    // Audio playback cues may be spoken out of order or repeated; the text itself must never be scrambled.
+    const ayaMap = new Map(); // aya -> Map(wi -> item)
+    const ayaFallback = new Map(); // aya -> list of items without wi
 
     for (let c = 0; c < wordList.length; c++) {
       const cue = wordList[c];
-      const key = (cue.wi !== undefined) ? `${cue.aya}:${cue.wi}` : null;
-
-      if (!cue.is_repeat) {
-        if (key && seenAyahWord.has(key)) {
-          mapping[c] = seenAyahWord.get(key);
-        } else {
-          disp.push({ word: cue.word, aya: cue.aya, sura: cue.sura, wi: cue.wi });
-          const dispIdx = disp.length - 1;
-          if (key) seenAyahWord.set(key, dispIdx);
-          mapping[c] = dispIdx;
+      const aya = Number(cue.aya ?? 1);
+      if (!ayaMap.has(aya)) {
+        ayaMap.set(aya, new Map());
+        ayaFallback.set(aya, []);
+      }
+      const wordsInAya = ayaMap.get(aya);
+      if (cue.wi !== undefined && cue.wi !== null && !isNaN(cue.wi)) {
+        const wi = Number(cue.wi);
+        if (!wordsInAya.has(wi)) {
+          wordsInAya.set(wi, { word: cue.word, aya: cue.aya, sura: cue.sura, wi: wi });
+        } else if (cue.word && !wordsInAya.get(wi).word) {
+          wordsInAya.get(wi).word = cue.word;
         }
       } else {
-        let found = -1;
-        if (key && seenAyahWord.has(key)) {
-          found = seenAyahWord.get(key);
-        } else if (cue.wi !== undefined) {
-          for (let back = disp.length - 1; back >= 0; back--) {
-            if (disp[back].aya === cue.aya && disp[back].wi === cue.wi) {
-              found = back;
-              break;
-            }
-          }
-        }
-        if (found < 0) {
-          for (let back = disp.length - 1; back >= Math.max(0, disp.length - 30); back--) {
-            if (disp[back].word === cue.word && disp[back].aya === cue.aya) {
-              found = back;
-              break;
-            }
-          }
-        }
-        if (found >= 0) {
-          mapping[c] = found;
-        } else {
-          disp.push({ word: cue.word, aya: cue.aya, sura: cue.sura, wi: cue.wi });
-          const dispIdx = disp.length - 1;
-          if (key) seenAyahWord.set(key, dispIdx);
-          mapping[c] = dispIdx;
+        const fb = ayaFallback.get(aya);
+        if (fb.length === 0 || fb[fb.length - 1].word !== cue.word) {
+          fb.push({ word: cue.word, aya: cue.aya, sura: cue.sura, wi: undefined });
         }
       }
     }
+
+    // Build canonical disp array
+    const disp = [];
+    const keyToDispIdx = new Map();
+    const sortedAyas = Array.from(ayaMap.keys()).sort((a, b) => a - b);
+
+    for (const aya of sortedAyas) {
+      const wordsInAya = ayaMap.get(aya);
+      const sortedWis = Array.from(wordsInAya.keys()).sort((a, b) => a - b);
+
+      if (sortedWis.length > 0) {
+        for (const wi of sortedWis) {
+          const item = wordsInAya.get(wi);
+          disp.push(item);
+          const idx = disp.length - 1;
+          keyToDispIdx.set(`${aya}:${wi}`, idx);
+        }
+      } else {
+        const fb = ayaFallback.get(aya) || [];
+        for (let i = 0; i < fb.length; i++) {
+          const item = { ...fb[i], wi: i + 1 };
+          disp.push(item);
+          const idx = disp.length - 1;
+          keyToDispIdx.set(`${aya}:fb:${i}`, idx);
+        }
+      }
+    }
+
+    // Map each audio cue c -> display word index dispIdx
+    const mapping = new Array(wordList.length);
+    for (let c = 0; c < wordList.length; c++) {
+      const cue = wordList[c];
+      const aya = Number(cue.aya ?? 1);
+      let targetIdx = -1;
+
+      if (cue.wi !== undefined && cue.wi !== null && !isNaN(cue.wi)) {
+        const key = `${aya}:${Number(cue.wi)}`;
+        if (keyToDispIdx.has(key)) {
+          targetIdx = keyToDispIdx.get(key);
+        }
+      }
+
+      // If not found by wi, match by word text within this ayah
+      if (targetIdx < 0 && cue.word) {
+        for (let d = 0; d < disp.length; d++) {
+          if (disp[d].aya === aya && disp[d].word === cue.word) {
+            targetIdx = d;
+            break;
+          }
+        }
+      }
+
+      // Fallback to first display word of this ayah
+      if (targetIdx < 0) {
+        for (let d = 0; d < disp.length; d++) {
+          if (disp[d].aya === aya) {
+            targetIdx = d;
+            break;
+          }
+        }
+      }
+
+      mapping[c] = targetIdx >= 0 ? targetIdx : 0;
+    }
+
     return { displayWords: disp, cueToDisplayIdx: mapping };
   }
 
   function renderText() {
     els.text.innerHTML = '';
-    wordEls = new Array(displayWords.length);
+    const isTrView = (playMode === 'translation');
+    const dispWords = isTrView ? trDisplayWords : displayWords;
+    const cueList = isTrView ? trWords : words;
+    const cueMap = isTrView ? trCueToDisplayIdx : cueToDisplayIdx;
+    const dirRtl = isTrView ? (trDir(trSlug) !== 'ltr') : true;
+    els.text.setAttribute('dir', dirRtl ? 'rtl' : 'ltr');
+    els.text.classList.toggle('text-right', dirRtl);
+    els.text.classList.toggle('text-left', !dirRtl);
+    if (isTrView) { trWordEls = new Array(dispWords.length); wordEls = []; }
+    else { wordEls = new Array(dispWords.length); trWordEls = new Array(trDisplayWords.length); }
+    const elArr = isTrView ? trWordEls : wordEls;
 
-    if (displayWords.length === 0) {
+    if (dispWords.length === 0) {
       els.text.innerHTML = '<div class="text-center py-12 text-stone-400 dark:text-stone-500 font-ui text-base">No words loaded.</div>';
       return;
     }
 
     const repeatedSlots = new Set();
-    for (let c = 0; c < words.length; c++) {
-      if (words[c].is_repeat) repeatedSlots.add(cueToDisplayIdx[c]);
+    if (!isTrView) {
+      for (let c = 0; c < cueList.length; c++) {
+        if (cueList[c].is_repeat) repeatedSlots.add(cueMap[c]);
+      }
     }
 
-    const firstCueStart = new Array(displayWords.length);
-    for (let c = 0; c < words.length; c++) {
-      const d = cueToDisplayIdx[c];
-      if (firstCueStart[d] === undefined) firstCueStart[d] = words[c].start;
+    const firstCueStart = new Array(dispWords.length);
+    for (let c = 0; c < cueList.length; c++) {
+      const d = cueMap[c];
+      if (firstCueStart[d] === undefined) firstCueStart[d] = cueList[c].start;
     }
 
     let currentAya = null;
     let ayaWrap = null;
     let ayaWordCounter = 1;
 
-    displayWords.forEach((w, d) => {
-      if (w.aya !== currentAya) {
-        if (ayaWrap && currentAya !== null) {
-          const marker = document.createElement('span');
-          marker.className = 'ayah-end-marker';
-          marker.title = `Ayah ${currentAya}`;
-          marker.textContent = `\u06DD${toArabicIndicDigits(currentAya)}`;
+    const flushAyaBlock = () => {
+      if (ayaWrap && currentAya !== null) {
+        const marker = document.createElement('span');
+        marker.className = 'ayah-end-marker';
+        marker.title = `Ayah ${currentAya} (click to play from start)`;
+        marker.textContent = `\u06DD${toArabicIndicDigits(currentAya)}`;
+        const markerAya = currentAya;
+        marker.addEventListener('click', (e) => {
+          e.stopPropagation();
+          startFromAya(markerAya);
+        });
+        const isBothTr = !isTrView && playMode === 'both' && trWords.length > 0;
+        if (!isBothTr) ayaWrap.appendChild(marker);
+        // Both mode: word-level translation spans under the ayah (highlighted live)
+        if (isBothTr) {
+          const ayaNow = currentAya;
+          const trBlock = document.createElement('span');
+          trBlock.className = 'tr-words';
+          trBlock.setAttribute('dir', trDir(trSlug) === 'ltr' ? 'ltr' : 'rtl');
+          trBlock.dataset.aya = String(ayaNow);
+          let trCounter = 1;
+          for (let td = 0; td < trDisplayWords.length; td++) {
+            const tw = trDisplayWords[td];
+            if (tw.aya !== ayaNow) continue;
+            const tspan = document.createElement('span');
+            tspan.className = 'word cursor-pointer rounded-lg inline-flex flex-col items-center justify-end select-none';
+            tspan.title = `Ayah ${tw.aya} translation word ${tw.wi !== undefined ? tw.wi : trCounter}`;
+            const tnum = document.createElement('span');
+            tnum.className = 'word-num';
+            tnum.textContent = String(tw.wi !== undefined ? tw.wi : trCounter);
+            tspan.appendChild(tnum);
+            trCounter++;
+            const ttext = document.createElement('span');
+            ttext.className = 'word-text';
+            ttext.textContent = tw.word;
+            tspan.appendChild(ttext);
+            tspan.addEventListener('click', () => {
+              const cues = cuesForAya(trWords, ayaNow);
+              if (cues.length) {
+                trHighlightQueue = [];
+                trActiveCueIdx = -1;
+                trLastAudioTime = -1;
+                setCurrentHighlight(-1);
+                bothAya = ayaNow; bothPhase = 'translation';
+                bothSuppressEvents = true;
+                try { els.audio.pause(); } catch (e) {}
+                bothSuppressEvents = false;
+                els.trAudio.currentTime = Math.max(0, ayaPlayStartTime(trWords, ayaNow));
+                els.trAudio.play().catch(() => {});
+              }
+            });
+            trBlock.appendChild(tspan);
+            trBlock.appendChild(document.createTextNode(' '));
+            trWordEls[td] = tspan;
+          }
+          ayaWrap.appendChild(trBlock);
           ayaWrap.appendChild(marker);
         }
+        // Verse-translation line under the ayah (Arabic & Both modes)
+        if (!isTrView && trVerseText[currentAya]) {
+          const trLine = document.createElement('span');
+          trLine.className = 'tr-text';
+          trLine.setAttribute('dir', trDir(trSlug) === 'ltr' ? 'ltr' : 'rtl');
+          const tag = document.createElement('span');
+          tag.className = 'tr-aya-tag';
+          tag.textContent = currentAya;
+          trLine.appendChild(tag);
+          trLine.appendChild(document.createTextNode(trVerseText[currentAya]));
+          ayaWrap.appendChild(trLine);
+        }
+      }
+    };
+
+    dispWords.forEach((w, d) => {
+      if (w.aya !== currentAya) {
+        flushAyaBlock();
         currentAya = w.aya;
         ayaWordCounter = 1;
         ayaWrap = document.createElement('div');
@@ -695,7 +1773,7 @@
       const span = document.createElement('span');
       span.className = 'word cursor-pointer rounded-lg inline-flex flex-col items-center justify-end select-none' + (isRep ? ' repeat-flagged' : '');
       span.title = `Ayah ${w.aya}, Word ${wordNum} (${w.word})`;
-      
+
       const numSpan = document.createElement('span');
       numSpan.className = 'word-num';
       numSpan.textContent = String(wordNum);
@@ -708,22 +1786,55 @@
 
       span.addEventListener('click', () => {
         if (firstCueStart[d] !== undefined) {
-          els.audio.currentTime = firstCueStart[d];
-          els.audio.play().catch(() => {});
+          clearHighlightQueue();
+          trHighlightQueue = [];
+          const aya = w.aya;
+          const wordStart = firstCueStart[d];
+          const isFirstWordInAya = (d === 0 || dispWords[d - 1]?.aya !== aya);
+          const leadIn = isFirstWordInAya ? 0.25 : 0.15;
+          let minStart = 0;
+          if (isFirstWordInAya) {
+            const all = sortedAyahs(cueList);
+            const idx = all.indexOf(aya);
+            if (idx > 0) {
+              const prevEnd = ayaEndTime(cueList, all[idx - 1]);
+              minStart = prevEnd > 0 ? prevEnd + 0.05 : 0;
+            }
+          } else if (d > 0 && firstCueStart[d - 1] !== undefined) {
+            minStart = firstCueStart[d - 1] + 0.05;
+          }
+          const seekTime = Math.max(minStart, wordStart - leadIn);
+          if (isTrView) {
+            bothAya = aya; bothPhase = 'translation';
+            trActiveCueIdx = -1;
+            els.trAudio.currentTime = Math.max(0, seekTime);
+            els.trAudio.play().catch(() => {});
+          } else if (playMode === 'both') {
+            startFromAya(aya);
+          } else {
+            activeCueIdx = -1;
+            if (isVerseAudioMode && versePlaylist.length > 0) {
+              seekToGlobalArabicTime(seekTime, true);
+            } else {
+              els.audio.currentTime = Math.max(0, seekTime);
+              els.audio.play().catch(() => {});
+            }
+          }
         }
       });
 
       ayaWrap.appendChild(span);
       ayaWrap.appendChild(document.createTextNode(' '));
-      wordEls[d] = span;
+      elArr[d] = span;
     });
 
-    if (ayaWrap && currentAya !== null) {
-      const marker = document.createElement('span');
-      marker.className = 'ayah-end-marker';
-      marker.title = `Ayah ${currentAya}`;
-      marker.textContent = `\u06DD${toArabicIndicDigits(currentAya)}`;
-      ayaWrap.appendChild(marker);
+    flushAyaBlock();
+    // Re-apply live highlight positions after re-render
+    if (isTrView) {
+      if (trHighlightState.idx >= 0 && trWordEls[trHighlightState.idx]) trWordEls[trHighlightState.idx].classList.add('current');
+    } else {
+      if (currentIdx >= 0 && wordEls[currentIdx]) wordEls[currentIdx].classList.add('current');
+      if (playMode === 'both' && trHighlightState.idx >= 0 && trWordEls[trHighlightState.idx]) trWordEls[trHighlightState.idx].classList.add('current');
     }
   }
 
@@ -732,8 +1843,23 @@
     return String(n).split('').map(d => ARABIC_INDIC_DIGITS[Number(d)] ?? d).join('');
   }
 
+  function updateRepeatButtons() {
+    if (els.repeatCount) {
+      if (words.length > 0) {
+        els.repeatCount.textContent = repeatSites.length
+          ? `${repeatSites.length} repeat site${repeatSites.length === 1 ? '' : 's'} in this surah`
+          : 'no repeats detected in this surah';
+      } else {
+        els.repeatCount.textContent = '';
+      }
+    }
+    if (els.prevRepeatBtn) els.prevRepeatBtn.disabled = (repeatSites.length === 0);
+    if (els.nextRepeatBtn) els.nextRepeatBtn.disabled = (repeatSites.length === 0);
+  }
+
   function renderTimeline() {
     els.timelineRepeats.innerHTML = '';
+    updateRepeatButtons();
     const dur = totalDuration > 0 ? totalDuration : (words.length > 0 ? words[words.length - 1].end : 1);
     if (!dur || dur <= 0) return;
 
@@ -764,8 +1890,13 @@
         btn.className = 'inline-flex items-center gap-1 text-xs bg-white/90 dark:bg-stone-900/90 hover:bg-amber-100 dark:hover:bg-amber-900/50 border border-amber-300 dark:border-amber-700/70 rounded px-2 py-1 text-amber-900 dark:text-amber-200 transition-colors shadow-2xs font-amiri';
         btn.innerHTML = `<span class="font-mono text-[10px] text-amber-600 dark:text-amber-400">${formatSec(s.start)}</span> <span class="font-bold">${s.phrase}</span>`;
         btn.addEventListener('click', () => {
-          els.audio.currentTime = Math.max(0, s.start - REPEAT_JUMP_LEAD_SEC);
-          els.audio.play().catch(() => {});
+          const seekTime = Math.max(0, s.start - REPEAT_JUMP_LEAD_SEC);
+          if (isVerseAudioMode && versePlaylist.length > 0) {
+            seekToGlobalArabicTime(seekTime, true);
+          } else {
+            els.audio.currentTime = seekTime;
+            els.audio.play().catch(() => {});
+          }
         });
         els.repeatExplorerList.appendChild(btn);
       });
@@ -786,8 +1917,29 @@
   }
 
   function updateTimelinePlayhead() {
-    const dur = totalDuration > 0 ? totalDuration : (words.length > 0 ? words[words.length - 1].end : 1);
-    const cur = els.audio.currentTime || 0;
+    let dur, cur;
+    if (playMode === 'translation') {
+      dur = trTotalDuration > 0 ? trTotalDuration : (trWords.length > 0 ? trWords[trWords.length - 1].end : 1);
+      cur = els.trAudio.currentTime || 0;
+    } else if (playMode === 'both' && bothPhase === 'translation') {
+      dur = totalDuration > 0 ? totalDuration : 1;
+      // Show progress as completed Arabic ayahs + proportional translation progress
+      const all = sortedAyahs();
+      const doneCount = bothAya != null ? all.filter(a => a < bothAya).length : all.length;
+      const spanEnd = ayaEndTime(trWords, bothAya);
+      const spanStart = ayaStartTime(trWords, bothAya);
+      const frac = spanEnd > spanStart ? Math.min(1, Math.max(0, ((els.trAudio.currentTime || 0) - spanStart) / (spanEnd - spanStart))) : 0;
+      const pct = all.length ? ((doneCount + frac) / all.length) * 100 : 0;
+      els.timelinePlayhead.style.left = `${Math.min(100, Math.max(0, pct))}%`;
+      const hasHours = dur >= 3600;
+      if (els.currentTimeDisplay) els.currentTimeDisplay.textContent = `Āya ${bothAya ?? '–'}`;
+      if (els.totalTimeDisplay) els.totalTimeDisplay.textContent = formatSec(dur, hasHours);
+      if (els.remainingTimeDisplay) els.remainingTimeDisplay.textContent = `TR`;
+      return;
+    } else {
+      dur = totalDuration > 0 ? totalDuration : (words.length > 0 ? words[words.length - 1].end : 1);
+      cur = getArabicCurrentTime();
+    }
     const pct = dur > 0 ? Math.min(100, Math.max(0, (cur / dur) * 100)) : 0;
     els.timelinePlayhead.style.left = `${pct}%`;
 
@@ -804,60 +1956,1058 @@
     }
   }
 
+  function getWordActiveRange(idx) {
+    const w = words[idx];
+    const prev = (idx > 0 && words[idx - 1].aya === w.aya) ? words[idx - 1] : null;
+    const next = (idx + 1 < words.length && words[idx + 1].aya === w.aya) ? words[idx + 1] : null;
+
+    let start = w.start - 0.08;
+    if (prev && (w.start - prev.end <= 0.15)) {
+      start = (prev.end + w.start) / 2;
+    }
+
+    let end = w.end + 0.08;
+    if (next && (next.start - w.end <= 0.15)) {
+      end = (w.end + next.start) / 2;
+    } else {
+      end = w.end + 0.25;
+    }
+    return { start, end };
+  }
+
   function findWordIndexAtTime(t) {
     if (!words || words.length === 0) return -1;
-    if (t < words[0].start - 0.5) return -1;
-    if (t >= words[words.length - 1].end) return words.length - 1;
+    if (t < words[0].start - 0.5 || t > words[words.length - 1].end + 0.5) return -1;
 
     let lo = 0, hi = words.length - 1;
-    let best = -1;
     while (lo <= hi) {
       const mid = (lo + hi) >> 1;
-      const w = words[mid];
-      if (t >= w.start) {
-        best = mid;
+      const range = getWordActiveRange(mid);
+      if (t < range.start) {
+        hi = mid - 1;
+      } else if (t >= range.end) {
         lo = mid + 1;
       } else {
-        hi = mid - 1;
-      }
-    }
-    if (best >= 0) {
-      const cur = words[best];
-      // Keep active word highlighted during intra-ayah gaps until the next word starts
-      const nextStart = (best + 1 < words.length && words[best + 1].aya === cur.aya)
-        ? words[best + 1].start
-        : (cur.end + 0.8);
-      if (t < nextStart) {
-        return best;
+        return mid;
       }
     }
     return -1;
   }
 
-  function onTimeUpdate() {
-    const t = els.audio.currentTime;
-    const cueIdx = findWordIndexAtTime(t);
-    const idx = cueIdx >= 0 ? cueToDisplayIdx[cueIdx] : -1;
-    if (idx === currentIdx) return;
+  let animFrameId = null;
+  let activeCueIdx = -1;
+  let lastAudioTime = -1;
+  let highlightQueue = [];
+  let lastHighlightTime = 0;
 
+  function clearHighlightQueue() {
+    highlightQueue = [];
+    lastHighlightTime = 0;
+  }
+
+  function setCurrentHighlight(dispIdx) {
+    if (dispIdx === currentIdx) return;
     if (currentIdx >= 0 && wordEls[currentIdx]) {
       wordEls[currentIdx].classList.remove('current');
     }
-    currentIdx = idx;
+    currentIdx = dispIdx;
     if (currentIdx >= 0 && wordEls[currentIdx]) {
       const el = wordEls[currentIdx];
       el.classList.add('current');
-      if (els.autoscroll.checked) {
+      if (els.autoscroll && els.autoscroll.checked && playMode !== 'translation') {
         el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
       }
     }
   }
+
+  function onTimeUpdate(forceImmediate = false) {
+    if (!words || words.length === 0) return;
+    const t = getArabicCurrentTime() + (syncOffsetMs / 1000.0);
+    const targetCueIdx = findWordIndexAtTime(t);
+    const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    const rate = els.audio.playbackRate || 1.0;
+
+    // Detect seeks or large jumps (> 1.8s audio jump or reverse play)
+    const isSeekOrJump = forceImmediate || (lastAudioTime >= 0 && Math.abs(t - lastAudioTime) > 1.8 * rate) || (targetCueIdx < activeCueIdx && targetCueIdx >= 0);
+
+    if (isSeekOrJump) {
+      clearHighlightQueue();
+      activeCueIdx = targetCueIdx;
+      const dispIdx = targetCueIdx >= 0 ? cueToDisplayIdx[targetCueIdx] : -1;
+      setCurrentHighlight(dispIdx);
+      lastHighlightTime = now;
+      lastAudioTime = t;
+      return;
+    }
+
+    // Normal forward playback:
+    if (targetCueIdx >= 0) {
+      if (targetCueIdx !== activeCueIdx) {
+        clearHighlightQueue();
+        activeCueIdx = targetCueIdx;
+        setCurrentHighlight(cueToDisplayIdx[targetCueIdx]);
+        lastHighlightTime = now;
+      }
+    } else {
+      if (activeCueIdx >= 0) {
+        activeCueIdx = -1;
+        setCurrentHighlight(-1);
+      }
+    }
+
+    lastAudioTime = t;
+  }
+
+  function startPlaybackLoop() {
+    if (animFrameId) cancelAnimationFrame(animFrameId);
+    function renderStep() {
+      const aPlaying = !els.audio.paused && !els.audio.ended;
+      const tPlaying = !els.trAudio.paused && !els.trAudio.ended;
+      if (aPlaying || tPlaying) {
+        if (playMode === 'translation') {
+          onTrTimeUpdate(false);
+        } else if (playMode === 'both' && bothPhase === 'translation') {
+          onTrTimeUpdate(false);
+        } else {
+          onTimeUpdate(false);
+        }
+        if (isVerseAudioMode && !els.audio.paused && currentVerseIdx >= 0 && currentVerseIdx + 1 < versePlaylist.length && !isTransitioningVerse) {
+          if (els.audio.duration > 0 && els.audio.currentTime >= (els.audio.duration - 0.05)) {
+            loadAndPlayVerse(currentVerseIdx + 1, 0, true);
+          }
+        }
+        if (playMode === 'both') bothSequencerTick();
+        updateTimelinePlayhead();
+        animFrameId = requestAnimationFrame(renderStep);
+      }
+    }
+    animFrameId = requestAnimationFrame(renderStep);
+  }
+
+  function stopPlaybackLoop() {
+    if (animFrameId) {
+      cancelAnimationFrame(animFrameId);
+      animFrameId = null;
+    }
+    if (playMode === 'translation' || (playMode === 'both' && bothPhase === 'translation')) onTrTimeUpdate(true);
+    else onTimeUpdate(true);
+    updateTimelinePlayhead();
+  }
+
+  // --- Translation highlight engine (mirrors onTimeUpdate over trWords) ---
+  function setTrCurrentHighlight(dispIdx) {
+    const cur = trHighlightState.idx;
+    if (dispIdx === cur) return;
+    if (cur >= 0 && trWordEls[cur]) trWordEls[cur].classList.remove('current');
+    trHighlightState.idx = dispIdx;
+    if (dispIdx >= 0 && trWordEls[dispIdx]) {
+      const el = trWordEls[dispIdx];
+      el.classList.add('current');
+      if (els.autoscroll && els.autoscroll.checked) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+      }
+    }
+  }
+  const trHighlightState = { idx: -1 };
+  function getTrWordActiveRange(idx) {
+    const w = trWords[idx];
+    const prev = (idx > 0 && trWords[idx - 1].aya === w.aya) ? trWords[idx - 1] : null;
+    const next = (idx + 1 < trWords.length && trWords[idx + 1].aya === w.aya) ? trWords[idx + 1] : null;
+
+    let start = w.start - 0.08;
+    if (prev && (w.start - prev.end <= 0.15)) {
+      start = (prev.end + w.start) / 2;
+    }
+
+    let end = w.end + 0.08;
+    if (next && (next.start - w.end <= 0.15)) {
+      end = (w.end + next.start) / 2;
+    } else {
+      end = w.end + 0.25;
+    }
+    return { start, end };
+  }
+
+  function findTrWordIndexAtTime(t) {
+    if (!trWords || trWords.length === 0) return -1;
+    if (t < trWords[0].start - 0.5 || t > trWords[trWords.length - 1].end + 0.5) return -1;
+    let lo = 0, hi = trWords.length - 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      const range = getTrWordActiveRange(mid);
+      if (t < range.start) {
+        hi = mid - 1;
+      } else if (t >= range.end) {
+        lo = mid + 1;
+      } else {
+        return mid;
+      }
+    }
+    return -1;
+  }
+  function onTrTimeUpdate(forceImmediate = false) {
+    if (!trWords || trWords.length === 0) return;
+    const t = (els.trAudio.currentTime || 0) + (syncOffsetMs / 1000.0);
+    const targetCueIdx = findTrWordIndexAtTime(t);
+    const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    const rate = els.trAudio.playbackRate || 1.0;
+    const isSeekOrJump = forceImmediate || (trLastAudioTime >= 0 && Math.abs(t - trLastAudioTime) > 1.8 * rate) || (targetCueIdx < trActiveCueIdx && targetCueIdx >= 0);
+    if (isSeekOrJump) {
+      trHighlightQueue = [];
+      trActiveCueIdx = targetCueIdx;
+      setTrCurrentHighlight(targetCueIdx >= 0 ? trCueToDisplayIdx[targetCueIdx] : -1);
+      trLastHighlightTime = now;
+      trLastAudioTime = t;
+      return;
+    }
+    if (targetCueIdx >= 0) {
+      if (targetCueIdx !== trActiveCueIdx) {
+        trHighlightQueue = [];
+        trActiveCueIdx = targetCueIdx;
+        setTrCurrentHighlight(trCueToDisplayIdx[targetCueIdx]);
+        trLastHighlightTime = now;
+      }
+    } else {
+      if (trActiveCueIdx >= 0) {
+        const curWord = trWords[trActiveCueIdx];
+        if (t >= curWord.end + 0.3) { trActiveCueIdx = -1; setTrCurrentHighlight(-1); }
+      }
+    }
+    trLastAudioTime = t;
+  }
+
+  function applyTrAlignmentRecords(rawRecords, sourceLabel) {
+    trWords = normalizeWordRecords(rawRecords);
+    ({ displayWords: trDisplayWords, cueToDisplayIdx: trCueToDisplayIdx } = buildDisplayMapping(trWords));
+    trActiveCueIdx = -1;
+    trHighlightQueue = [];
+    trLastAudioTime = -1;
+    trHighlightState.idx = -1;
+    renderText();
+    updateTimelinePlayhead();
+    els.status.innerHTML = `<span><strong class="text-stone-800 dark:text-stone-200">${trWords.length}</strong> translation words loaded — <code class="bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 px-1 py-0.5 rounded">${sourceLabel}</code></span>`;
+  }
+
+  function loadTrAudioFile(file) {
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    els.trAudio.src = url;
+    els.trAudio.load();
+    els.trAudioFileLabel.textContent = file.name;
+    els.status.innerHTML = `<span>Translation audio loaded: <code class="bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 px-1 py-0.5 rounded">${file.name}</code></span>`;
+  }
+
+  // --- Load audio / alignment from pasted online links ---
+  function fnameFromUrl(url) {
+    try {
+      const u = new URL(url, window.location.href);
+      const p = u.pathname.split('/').pop();
+      return decodeURIComponent(p || '') || url;
+    } catch (e) {
+      return (url.split('/').pop() || url).split('?')[0].split('#')[0] || url;
+    }
+  }
+  function isPbUrl(url) {
+    try {
+      return new URL(url, window.location.href).pathname.toLowerCase().endsWith('.pb');
+    } catch (e) {
+      return url.toLowerCase().split('?')[0].split('#')[0].trim().endsWith('.pb');
+    }
+  }
+
+  function loadAudioFromUrl(rawUrl, which) {
+    const url = (rawUrl || '').trim();
+    if (!url) return;
+    const isTr = which === 'translation';
+    if (!isTr) {
+      isVerseAudioMode = false;
+      versePlaylist = [];
+      currentVerseIdx = -1;
+      totalDuration = 0;
+      if (els.hfVerseInfoBar) els.hfVerseInfoBar.classList.add('hidden');
+      if (playMode === 'translation') setPlayMode('arabic');
+    }
+    const el = isTr ? els.trAudio : els.audio;
+    const labelEl = isTr ? els.trAudioFileLabel : els.audioFileLabel;
+    const inputEl = isTr ? els.trAudioUrlInput : els.audioUrlInput;
+    const fname = fnameFromUrl(url) || 'Audio stream';
+    el.src = url;
+    try { el.load(); } catch (e) {}
+    if (labelEl) labelEl.textContent = fname;
+    if (inputEl && inputEl.value !== url) inputEl.value = url;
+    if (!isTr) {
+      renderTimeline();
+      updateTimelinePlayhead();
+    }
+    const alignInfo = (!isTr && words.length > 0) ? ` — <strong class="text-stone-800 dark:text-stone-200">${words.length}</strong> words, <strong class="text-amber-700 dark:text-amber-400">${repeatSites.length}</strong> repeat site(s)` : '';
+    els.status.innerHTML = `<span>Loading ${(isTr ? 'translation' : 'Arabic')} audio from link: <code class="bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 px-1 py-0.5 rounded">${url}</code>${alignInfo}</span>`;
+  }
+
+  async function loadAlignmentFromUrl(rawUrl, which) {
+    const url = (rawUrl || '').trim();
+    if (!url) return;
+    const isTr = which === 'translation';
+    if (!isTr) {
+      isVerseAudioMode = false;
+      versePlaylist = [];
+      currentVerseIdx = -1;
+      if (els.hfVerseInfoBar) els.hfVerseInfoBar.classList.add('hidden');
+      if (playMode === 'translation') setPlayMode('arabic');
+    }
+    const fname = fnameFromUrl(url) || 'alignment';
+    const labelEl = isTr ? els.trJsonFileLabel : els.jsonFileLabel;
+    if (labelEl) labelEl.textContent = fname;
+    const inputEl = isTr ? els.trAlignUrlInput : els.alignUrlInput;
+    if (inputEl && inputEl.value !== url) inputEl.value = url;
+    els.status.innerHTML = `<span>Fetching ${(isTr ? 'translation' : 'Arabic')} timing from <code class="bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 px-1 py-0.5 rounded">${url}</code>…</span>`;
+    try {
+      const res = await fetch(url, { cache: 'no-store' });
+      if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
+      let list;
+      if (isPbUrl(url)) {
+        const buf = await res.arrayBuffer();
+        list = pbToRecordList(parseSurahPb(new Uint8Array(buf)), fname);
+      } else {
+        list = parseJsonOrSrtText(await res.text());
+      }
+      if (!list || list.length === 0) throw new Error('no cues parsed (empty file?)');
+      if (isTr) applyTrAlignmentRecords(list, fname);
+      else applyAlignmentRecords(list, fname);
+      if (els.trTextSelect && els.trTextSelect.value) refreshTrText(true);
+    } catch (err) {
+      els.status.innerHTML = `<span class="text-rose-600 dark:text-rose-400">Failed to load ${fname}: ${err.message}. Timing hosts must allow CORS (Access-Control-Allow-Origin); audio links play without CORS.</span>`;
+    }
+  }
+
+  function loadAllPastedUrls() {
+    if (els.audioUrlInput?.value.trim()) loadAudioFromUrl(els.audioUrlInput.value, 'arabic');
+    if (els.alignUrlInput?.value.trim()) loadAlignmentFromUrl(els.alignUrlInput.value, 'arabic');
+    if (els.trAudioUrlInput?.value.trim()) loadAudioFromUrl(els.trAudioUrlInput.value, 'translation');
+    if (els.trAlignUrlInput?.value.trim()) loadAlignmentFromUrl(els.trAlignUrlInput.value, 'translation');
+  }
+
+  function copyShareLink() {
+    const q = new URLSearchParams();
+    if (isVerseAudioMode && activeHfFolder && activeHfSurah) {
+      q.set('hffolder', activeHfFolder);
+      q.set('surah', activeHfSurah);
+    } else {
+      if (els.audioUrlInput?.value.trim()) q.set('audio', els.audioUrlInput.value.trim());
+      else if (els.audio.src && !els.audio.src.startsWith('blob:')) q.set('audio', els.audio.src);
+      if (els.alignUrlInput?.value.trim()) q.set('align', els.alignUrlInput.value.trim());
+    }
+    if (els.trAudioUrlInput?.value.trim()) q.set('traudio', els.trAudioUrlInput.value.trim());
+    else if (els.trAudio.src && !els.trAudio.src.startsWith('blob:')) q.set('traudio', els.trAudio.src);
+    if (els.trAlignUrlInput?.value.trim()) q.set('tralign', els.trAlignUrlInput.value.trim());
+    if (els.trTextSelect?.value) q.set('trtext', els.trTextSelect.value);
+    if (playMode && playMode !== 'arabic') q.set('mode', playMode);
+    const share = `${window.location.pathname}${q.toString() ? '?' + q.toString() : ''}`;
+    const full = new URL(share, window.location.href).toString();
+    const done = () => { els.status.innerHTML = `<span>Share link copied: <code class="bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 px-1 py-0.5 rounded">${full}</code></span>`; };
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(full).then(done).catch(() => { window.prompt('Copy share link:', full); });
+    else window.prompt('Copy share link:', full);
+  }
+
+  // --- TOON verse-translation text (verse dropdown) ---
+  const TOON_BASE = 'https://cdn.jsdelivr.net/gh/HsnSaboor/quran-api-toon@main';
+  const TOON_MIRRORS = [TOON_BASE, 'https://fastly.jsdelivr.net/gh/HsnSaboor/quran-api-toon@main', 'https://raw.githubusercontent.com/HsnSaboor/quran-api-toon/main'];
+  const START_PAGE_OF_CHAPTERS = [0,1,2,50,77,106,128,151,177,187,208,221,235,249,255,262,267,282,293,305,312,322,332,342,350,359,367,377,385,396,404,411,415,418,428,434,440,446,453,458,467,477,483,489,496,499,502,507,511,515,518,520,523,526,528,531,534,537,542,545,549,551,553,554,556,558,560,562,564,566,568,570,572,574,575,577,578,580,582,583,585,586,587,587,589,590,591,591,592,593,594,595,595,596,596,597,597,598,598,599,599,600,600,601,601,601,602,602,602,603,603,603,604,604,604];
+  // Populated at runtime from the TOON translations index (315 entries).
+  // Kept in sync with scratch/tr_options.js (regenerate with the python
+  // snippet in that file's header if the upstream index changes).
+  const TR_TEXT_OPTIONS = [
+{ id: 1, slug: 'translations/amharic-zain', name: 'Zain (Amharic)', dir: 'ltr' },
+    { id: 2, slug: 'translations/assamese-rafeequl-rahman', name: 'Shaykh Rafiqul Islam Habibur Rahman (Assamese)', dir: 'ltr' },
+    { id: 3, slug: 'translations/avar-magomedov', name: 'Magomed Magomedov (Avar)', dir: 'ltr' },
+    { id: 4, slug: 'translations/azerbaijani-musayev', name: 'Alikhan Musayev (Azerbaijani)', dir: 'ltr' },
+    { id: 5, slug: 'translations/bambara-kanti', name: 'Suleiman Kante (N-Ko)', dir: 'rtl' },
+    { id: 6, slug: 'translations/bengali-fathul-majid', name: 'Fathul Majid (Bengali)', dir: 'ltr' },
+    { id: 7, slug: 'translations/bengali-rawai', name: 'Rawai Al-bayan (Bengali)', dir: 'ltr' },
+    { id: 8, slug: 'translations/bengali-taisirul', name: 'Taisirul Quran (Bengali)', dir: 'ltr' },
+    { id: 9, slug: 'translations/bisayan-rowwad', name: 'Rowwad Translation Center (Bisayan)', dir: 'ltr' },
+    { id: 10, slug: 'translations/bulgarian-theophanov', name: 'Tzvetan Theophanov (Bulgarian)', dir: 'ltr' },
+    { id: 11, slug: 'translations/chewa-king-fahd-complex', name: 'King Fahd Complex (Chewa)', dir: 'ltr' },
+    { id: 12, slug: 'translations/chinese-basair', name: 'Basair (Chinese)', dir: 'ltr' },
+    { id: 13, slug: 'translations/chinese-ma-jain', name: 'Chinese Translation (Simplified) - Ma Jain (Chinese)', dir: 'ltr' },
+    { id: 14, slug: 'translations/chinese-suliman', name: 'Suliman (Chinese)', dir: 'ltr' },
+    { id: 15, slug: 'translations/croatian-rowwad', name: 'Rowwad Translation Center (Croatian)', dir: 'ltr' },
+    { id: 16, slug: 'translations/czech-hrbek', name: 'Hrbek (Czech)', dir: 'ltr' },
+    { id: 17, slug: 'translations/dutch-abdalsalaam', name: 'Abd Al Salaam (Dutch)', dir: 'ltr' },
+    { id: 18, slug: 'translations/dutch-siregar', name: 'Sofian S Siregar (Simple) (Dutch)', dir: 'ltr' },
+    { id: 19, slug: 'translations/english-ghali', name: 'Muhammad Mahmoud Ghali (English)', dir: 'ltr' },
+    { id: 20, slug: 'translations/english-hilali-khan', name: 'Al-Hilali & Khan (English)', dir: 'ltr' },
+    { id: 21, slug: 'translations/english-irving', name: 'T. B. Irving (English)', dir: 'ltr' },
+    { id: 22, slug: 'translations/english-pickthall', name: 'M. Pickthall (English)', dir: 'ltr' },
+    { id: 23, slug: 'translations/english-qaribullah', name: 'Hasan Qaribullah (English)', dir: 'ltr' },
+    { id: 24, slug: 'translations/sinhala-rowwad', name: 'Rowwad Translation Center (Sinhala)', dir: 'ltr' },
+    { id: 25, slug: 'translations/finnish-bore', name: 'Böre (Finnish)', dir: 'ltr' },
+    { id: 26, slug: 'translations/french-maash', name: 'Rashid Maash (French)', dir: 'ltr' },
+    { id: 27, slug: 'translations/french-montada', name: 'Montada Islamic Foundation (French)', dir: 'ltr' },
+    { id: 28, slug: 'translations/manding-jani', name: 'Baba Mamady Jani (Manding)', dir: 'ltr' },
+    { id: 29, slug: 'translations/greek-al-muntada', name: 'Al-Muntada (Greek)', dir: 'ltr' },
+    { id: 30, slug: 'translations/hindi-azizul-haque', name: 'Maulana Azizul Haque al-Umari (Hindi)', dir: 'ltr' },
+    { id: 31, slug: 'translations/marathi-shafi-ansari', name: 'Shafi Ansari (Marathi)', dir: 'ltr' },
+    { id: 32, slug: 'translations/somali-abduh', name: 'Shaykh Mahmood Muhammad Abduh (Somali)', dir: 'ltr' },
+    { id: 33, slug: 'translations/malay-basamia', name: 'Abdullah Muhammad Basmih (Malay)', dir: 'ltr' },
+    { id: 34, slug: 'translations/italian-piccardo', name: 'Hamza Roberto Piccardo (Italian)', dir: 'ltr' },
+    { id: 35, slug: 'translations/italian-sharif', name: 'Othman al-Sharif (Italian)', dir: 'ltr' },
+    { id: 36, slug: 'translations/japanese-mita', name: 'Ryoichi Mita (Japanese)', dir: 'ltr' },
+    { id: 37, slug: 'translations/japanese-sato', name: 'Saeed Sato (Japanese)', dir: 'ltr' },
+    { id: 38, slug: 'translations/kabyle-mansour', name: 'Mansour (Kabyle)', dir: 'ltr' },
+    { id: 39, slug: 'translations/kannada-bashir', name: 'Bashir (Kannada)', dir: 'ltr' },
+    { id: 40, slug: 'translations/kannada-battur', name: 'Battur (Kannada)', dir: 'ltr' },
+    { id: 41, slug: 'translations/kannada-sheerazi', name: 'Sheerazi (Kannada)', dir: 'ltr' },
+    { id: 42, slug: 'translations/kashmiri-koshur', name: 'Koshur (Kashmiri)', dir: 'rtl' },
+    { id: 43, slug: 'translations/kazakh-altay', name: 'Khalifah Altai (Kazakh)', dir: 'ltr' },
+    { id: 44, slug: 'translations/khmer-cmcd', name: 'Cambodian Muslim Community Development (Khmer)', dir: 'ltr' },
+    { id: 45, slug: 'translations/khmer-rowwad', name: 'Rowwad Translation Center (Khmer)', dir: 'ltr' },
+    { id: 46, slug: 'translations/kinyarwanda-rwanda-muslims', name: 'The Rwanda Muslims Association team (Kinyarwanda)', dir: 'ltr' },
+    { id: 47, slug: 'translations/korean-choi-young-kil', name: 'Hamed Choi (Korean)', dir: 'ltr' },
+    { id: 48, slug: 'translations/kurdish-amin', name: 'Burhan Muhammad-Amin (Kurdish)', dir: 'rtl' },
+    { id: 49, slug: 'translations/kurdish-kurmanji', name: 'Kurmanji (Kurdish)', dir: 'rtl' },
+    { id: 50, slug: 'translations/kyrgyz-hakimov', name: 'Hakimov (Kyrgyz)', dir: 'ltr' },
+    { id: 51, slug: 'translations/lithuanian-geda', name: 'Geda (Lithuanian)', dir: 'ltr' },
+    { id: 52, slug: 'translations/luhya-community', name: 'Luhya Community (Luhya)', dir: 'ltr' },
+    { id: 53, slug: 'translations/macedonian-scholars', name: 'Macedonian Scholars (Macedonian)', dir: 'ltr' },
+    { id: 54, slug: 'translations/maguindanao-rowwad', name: 'Rowwad Translation Center (Maguindanao)', dir: 'ltr' },
+    { id: 55, slug: 'translations/malagasy-rowwad', name: 'Rowwad Translation Center (Malagasy)', dir: 'ltr' },
+    { id: 56, slug: 'translations/malayalam-karakunnu-elayavoor', name: 'Muhammad Karakunnu and Vanidas Elayavoor (Malayalam)', dir: 'ltr' },
+    { id: 57, slug: 'translations/moore-rowwad', name: 'Rowwad Translation Center (Moore)', dir: 'ltr' },
+    { id: 58, slug: 'translations/nepali-ahl-al-hadith', name: 'Ahl Al-Hadith Central Society of Nepal (Nepali)', dir: 'ltr' },
+    { id: 59, slug: 'translations/norwegian-einar-berg', name: 'Einar Berg (Norwegian)', dir: 'ltr' },
+    { id: 60, slug: 'translations/pashto-rowwad', name: 'Rowwad Translation Center (Pashto)', dir: 'rtl' },
+    { id: 61, slug: 'translations/pashto-sarfaraz', name: 'Sarfaraz (Pashto)', dir: 'rtl' },
+    { id: 62, slug: 'translations/persian-hamza', name: 'Hussein Taji Kal Dari (Persian)', dir: 'rtl' },
+    { id: 63, slug: 'translations/polish-bielawski', name: 'Józef Bielawski (Polish)', dir: 'ltr' },
+    { id: 64, slug: 'translations/portuguese-nasr', name: 'Helmi Nasr (Portuguese)', dir: 'ltr' },
+    { id: 65, slug: 'translations/punjabi-gurmukhi', name: 'Gurmukhi Translation (Gurmukhi)', dir: 'ltr' },
+    { id: 66, slug: 'translations/russian-kuliev', name: 'Russian Translation ( Elmir Kuliev ) (Russian)', dir: 'ltr' },
+    { id: 67, slug: 'translations/russian-osmanov', name: 'Osmanov (Notes) (Russian)', dir: 'ltr' },
+    { id: 68, slug: 'translations/ukrainian-yaqubovic', name: 'Yaqubovic (Ukrainian)', dir: 'ltr' },
+    { id: 69, slug: 'translations/serbian-mehanovi', name: 'Mehanovic (Serbian)', dir: 'ltr' },
+    { id: 70, slug: 'translations/sindhi-amroti', name: 'Taj Mehmood Amroti (Sindhi)', dir: 'rtl' },
+    { id: 71, slug: 'translations/somali-yacoub', name: 'Yacoub (Notes) (Somali)', dir: 'ltr' },
+    { id: 72, slug: 'translations/spanish-cortes', name: 'Julio Cortes (Notes) (Spanish)', dir: 'ltr' },
+    { id: 73, slug: 'translations/spanish-garcia', name: 'Sheikh Isa Garcia (Spanish)', dir: 'ltr' },
+    { id: 74, slug: 'translations/twi-ismaeel', name: 'Sheikh Haroun Ismaeel (Twi)', dir: 'ltr' },
+    { id: 75, slug: 'translations/swahili-barwani', name: 'Ali Muhsin Al-Barwani (Swahili)', dir: 'ltr' },
+    { id: 76, slug: 'translations/swahili-rowwad', name: 'Rowwad Translation Center (Swahili)', dir: 'ltr' },
+    { id: 77, slug: 'translations/swedish-bernstrom', name: 'Knut Bernström (Swedish)', dir: 'ltr' },
+    { id: 78, slug: 'translations/tajik-pioneers', name: 'Pioneers of Translation Center (Tajik)', dir: 'ltr' },
+    { id: 79, slug: 'translations/tajik-ayati', name: 'Tajik (Tajik)', dir: 'ltr' },
+    { id: 80, slug: 'translations/tamil-baqavi', name: 'Abdul Hameed Baqavi (Tamil)', dir: 'ltr' },
+    { id: 81, slug: 'translations/tamil-jan-trust', name: 'Jan Trust Foundation (Tamil)', dir: 'ltr' },
+    { id: 82, slug: 'translations/tamil-omar-sharif', name: 'Sheikh Omar Sharif bin Abdul Salam (Tamil)', dir: 'ltr' },
+    { id: 83, slug: 'translations/tatar-yakub', name: 'Tatar (Tatar)', dir: 'ltr' },
+    { id: 84, slug: 'translations/thai-king-fahad-complex', name: 'Thai Translation (King Fahad Quran Complex) (Thai)', dir: 'ltr' },
+    { id: 85, slug: 'translations/turkish-britch', name: 'Shaban Britch (Alt) (Turkish)', dir: 'ltr' },
+    { id: 86, slug: 'translations/hebrew-dar-al-salam', name: 'Dar Al-Salam Center (Hebrew)', dir: 'rtl' },
+    { id: 87, slug: 'translations/turkish-diyanet', name: 'Turkish Translation(Diyanet) (Turkish)', dir: 'ltr' },
+    { id: 88, slug: 'translations/spanish-noor-turkish', name: 'Noor (Spanish)', dir: 'ltr' },
+    { id: 89, slug: 'translations/turkish-yazir', name: 'Elmalili Hamdi Yazir (Alt) (Turkish)', dir: 'ltr' },
+    { id: 90, slug: 'translations/urdu-israr', name: 'Bayan-ul-Quran (Urdu)', dir: 'rtl' },
+    { id: 91, slug: 'translations/urdu-jalandhari', name: 'Fatah Muhammad Jalandhari (Alt) (Urdu)', dir: 'rtl' },
+    { id: 92, slug: 'translations/urdu-junagarhi', name: 'Maulana Muhammad Junagarhi (Urdu)', dir: 'rtl' },
+    { id: 93, slug: 'translations/urdu-tafheem-ul-quran', name: 'Urdu Tafheem-ul-Quran (Urdu)', dir: 'rtl' },
+    { id: 94, slug: 'translations/urdu-qutb', name: 'Fe Zilal al-Qur’an (Urdu)', dir: 'rtl' },
+    { id: 95, slug: 'translations/english-taqi-usmani', name: 'Mufti Muhammad Taqi Usmani (English)', dir: 'ltr' },
+    { id: 96, slug: 'translations/urdu-usmani', name: 'Shaykh al-Hind Mahmud al-Hasan (Alt) (Urdu)', dir: 'rtl' },
+    { id: 97, slug: 'translations/urdu-wahiduddin', name: 'Maulana Wahiduddin Khan (Urdu)', dir: 'rtl' },
+    { id: 98, slug: 'translations/yoruba-aykyuni', name: 'Aykyuni (Alt) (Yoruba)', dir: 'ltr' },
+    { id: 99, slug: 'translations/uzbek-mansour', name: 'Alauddin Mansour (with Notes) (Uzbek)', dir: 'ltr' },
+    { id: 100, slug: 'translations/uzbek-rowwad', name: 'Rowwad Translation Center (Uzbek)', dir: 'ltr' },
+    { id: 101, slug: 'translations/bosnian-mlivo', name: 'Mustafa Mlivo (Bosnian)', dir: 'ltr' },
+    { id: 102, slug: 'translations/czech-nykl', name: 'Nykl (Czech)', dir: 'ltr' },
+    { id: 103, slug: 'translations/dutch-keyzer', name: 'Keyzer (Dutch)', dir: 'ltr' },
+    { id: 104, slug: 'translations/dutch-leemhuis', name: 'Fred Leemhuis (Simple) (Dutch)', dir: 'ltr' },
+    { id: 105, slug: 'translations/acehnese-tg-k-h-mahjiddin-jusuf', name: 'Tg K H Mahjiddin Jusuf (Acehnese)', dir: 'ltr' },
+    { id: 106, slug: 'translations/afar-hamza', name: 'Hamza (Afar)', dir: 'ltr' },
+    { id: 107, slug: 'translations/afrikaans-imam-m-a-baker', name: 'Imam M A Baker (Afrikaans)', dir: 'ltr' },
+    { id: 108, slug: 'translations/albanian-feti-mehdiu', name: 'Albanian (Albanian)', dir: 'ltr' },
+    { id: 109, slug: 'translations/albanian-hasan-efendi-nahi', name: 'Hasan Efendi Nahi (Albanian)', dir: 'ltr' },
+    { id: 110, slug: 'translations/albanian-sherif-ahmeti', name: 'Albanian Translation (Albanian)', dir: 'ltr' },
+    { id: 111, slug: 'translations/arabic-asseraj', name: 'Asseraj (Arabic)', dir: 'rtl' },
+    { id: 112, slug: 'translations/azerbaijani-vasim-mammadaliyev', name: 'Azerbaijani (Azerbaijani)', dir: 'ltr' },
+    { id: 113, slug: 'translations/bengali-abu-bakr-muhammad-zakaria', name: 'Dr. Abu Bakr Muhammad Zakaria (Bengali)', dir: 'ltr' },
+    { id: 114, slug: 'translations/bengali-mufti-taqi-usmani', name: 'Mufti Muhammad Taqi Usmani (Bengali)', dir: 'ltr' },
+    { id: 115, slug: 'translations/bengali-muhiuddin-khan', name: 'Muhiuddin Khan (Bengali)', dir: 'ltr' },
+    { id: 116, slug: 'translations/bengali-mujibur-rahman', name: 'Sheikh Mujibur Rahman (Bengali)', dir: 'ltr' },
+    { id: 117, slug: 'translations/bengali-zohurul-hoque', name: 'Zohurul Hoque (Bengali)', dir: 'ltr' },
+    { id: 118, slug: 'translations/berber-ramdane-at-mansour', name: 'Ramdane At Mansour (Berber)', dir: 'ltr' },
+    { id: 119, slug: 'translations/bosnian-besim-korkut', name: 'Besim Korkut (Bosnian)', dir: 'ltr' },
+    { id: 120, slug: 'translations/bosnian-muhamed-mehanovi', name: 'Muhamed Mehanović (Bosnian)', dir: 'ltr' },
+    { id: 121, slug: 'translations/burmese-hashim-tin-myint', name: 'Hashim Tin Myint (Burmese)', dir: 'ltr' },
+    { id: 122, slug: 'translations/catalan-youssef-lyoussi', name: 'Youssef Lyoussi (Catalan)', dir: 'ltr' },
+    { id: 123, slug: 'translations/chewa-al-haji-yusuf-muhammad', name: 'Al Haji Yusuf Muhammad (Chewa)', dir: 'ltr' },
+    { id: 124, slug: 'translations/chinese-ma-zhong-gang', name: 'Ma Zhong Gang (Chinese)', dir: 'ltr' },
+    { id: 125, slug: 'translations/croatian-mustafa-mlivo', name: 'Mustafa Mlivo (Croatian)', dir: 'ltr' },
+    { id: 126, slug: 'translations/dagbani-muhammad-baba-ghtani', name: 'Muhammad Baba Ghtani (Dagbani)', dir: 'ltr' },
+    { id: 127, slug: 'translations/dari-mawlawi-muhammad-anwar-badkhashani', name: 'Mawlawi Muhammad Anwar Badkhashani (Dari)', dir: 'rtl' },
+    { id: 128, slug: 'translations/dayak-kanayatn-rowwad', name: 'Rwwad Centre for Translation (Dayak)', dir: 'ltr' },
+    { id: 129, slug: 'translations/divehi-officeofthepres', name: 'Office of the president of Maldives (Divehi)', dir: 'rtl' },
+    { id: 130, slug: 'translations/dutch-center', name: 'Islamic Center (Notes) (Dutch)', dir: 'ltr' },
+    { id: 131, slug: 'translations/dutch-soedewo', name: 'Soedewo (Dutch)', dir: 'ltr' },
+    { id: 132, slug: 'translations/english-a-j-arberry', name: 'A J Arberry (English)', dir: 'ltr' },
+    { id: 133, slug: 'translations/english-abdul-hye', name: 'Abdul Hye (English)', dir: 'ltr' },
+    { id: 134, slug: 'translations/english-abdul-majid-daryabadi', name: 'Abdul Majid Daryabadi (English)', dir: 'ltr' },
+    { id: 135, slug: 'translations/english-abdullah-yusuf-ali-original', name: 'Abdullah Yusuf Ali Original (English)', dir: 'ltr' },
+    { id: 136, slug: 'translations/english-ahmed-ali', name: 'Ahmed Ali (English)', dir: 'ltr' },
+    { id: 137, slug: 'translations/english-aisha-bewley', name: 'Aisha Bewley (English)', dir: 'ltr' },
+    { id: 138, slug: 'translations/english-al-bilal-muhammad', name: 'Al Bilal Muhammad (English)', dir: 'ltr' },
+    { id: 139, slug: 'translations/english-ali-bakhtiarinejad', name: 'Ali Bakhtiarinejad (English)', dir: 'ltr' },
+    { id: 140, slug: 'translations/english-ali-quli-qarai', name: 'Ali Quli Qarai (Rwwad) (English)', dir: 'ltr' },
+    { id: 141, slug: 'translations/english-ali-unal', name: 'Ali Unal (English)', dir: 'ltr' },
+    { id: 142, slug: 'translations/english-almuntakhabfita', name: 'Almuntakhabfita (English)', dir: 'ltr' },
+    { id: 143, slug: 'translations/english-dr-kamal-omar', name: 'Dr Kamal Omar (English)', dir: 'ltr' },
+    { id: 144, slug: 'translations/english-dr-laleh-bakhtiar', name: 'Dr Laleh Bakhtiar (English)', dir: 'ltr' },
+    { id: 145, slug: 'translations/english-dr-munir-munshey', name: 'Dr Munir Munshey (English)', dir: 'ltr' },
+    { id: 146, slug: 'translations/english-edward-henry-palmer', name: 'Edward Henry Palmer (English)', dir: 'ltr' },
+    { id: 147, slug: 'translations/english-farook-malik', name: 'Farook Malik (English)', dir: 'ltr' },
+    { id: 148, slug: 'translations/english-george-sale', name: 'George Sale (English)', dir: 'ltr' },
+    { id: 149, slug: 'translations/english-hamid-s-aziz', name: 'Hamid S Aziz (English)', dir: 'ltr' },
+    { id: 150, slug: 'translations/english-john-medows-rodwell', name: 'John Medows Rodwell (English)', dir: 'ltr' },
+    { id: 151, slug: 'translations/english-literal', name: 'Literal (English)', dir: 'ltr' },
+    { id: 152, slug: 'translations/english-m-a-s-abdel-haleem', name: 'M.A.S. Abdel Haleem (English)', dir: 'ltr' },
+    { id: 153, slug: 'translations/english-mohammad-habib-shakir', name: 'Mohammad Habib Shakir (English)', dir: 'ltr' },
+    { id: 154, slug: 'translations/english-muhammad-asad', name: 'Muhammad Asad (English)', dir: 'ltr' },
+    { id: 155, slug: 'translations/english-muhammad-sarwar', name: 'Muhammad Sarwar (English)', dir: 'ltr' },
+    { id: 156, slug: 'translations/english-mustafa-khattab-alt', name: 'Mustafa Khattab (Alt) (English)', dir: 'ltr' },
+    { id: 157, slug: 'translations/english-n-j-dawood', name: 'N J Dawood (English)', dir: 'ltr' },
+    { id: 158, slug: 'translations/english-safi-kaskas', name: 'Safi Kaskas (English)', dir: 'ltr' },
+    { id: 159, slug: 'translations/english-safi-ur-rahman-al-mubarakpuri', name: 'Safi Ur Rahman Al Mubarakpuri (English)', dir: 'ltr' },
+    { id: 160, slug: 'translations/english-saheeh-international', name: 'Saheeh International (English)', dir: 'ltr' },
+    { id: 161, slug: 'translations/english-shabbir-ahmed', name: 'Shabbir Ahmed (English)', dir: 'ltr' },
+    { id: 162, slug: 'translations/english-syed-vickar-ahamed', name: 'Syed Vickar Ahamed (English)', dir: 'ltr' },
+    { id: 163, slug: 'translations/english-talal-itani', name: 'Talal Itani (Rwwad) (English)', dir: 'ltr' },
+    { id: 164, slug: 'translations/english-the-monotheist-group', name: 'The Monotheist Group (English)', dir: 'ltr' },
+    { id: 165, slug: 'translations/english-the-study-quran', name: 'The Study Quran (English)', dir: 'ltr' },
+    { id: 166, slug: 'translations/english-wahiduddin-khan', name: 'Wahiduddin Khan (English)', dir: 'ltr' },
+    { id: 167, slug: 'translations/filipino-abdullatif-eduardo-m-arceo', name: 'Abdullatif Eduardo M Arceo (Filipino)', dir: 'ltr' },
+    { id: 168, slug: 'translations/filipino-wwwislamhouseco', name: 'Islamhouse Team (Filipino)', dir: 'ltr' },
+    { id: 169, slug: 'translations/french-muhammad-hamidullah', name: 'Muhammad Hamidullah (French)', dir: 'ltr' },
+    { id: 170, slug: 'translations/french-shahnaz-saidi-benbetka', name: 'Shahnaz Saidi Benbetka (French)', dir: 'ltr' },
+    { id: 171, slug: 'translations/fulah-rowadtranslatio', name: 'Rwwad Centre for Translation (Fulah)', dir: 'ltr' },
+    { id: 172, slug: 'translations/ganda-fareeq-musa', name: 'African Development Foundation (Ganda)', dir: 'ltr' },
+    { id: 173, slug: 'translations/german-abu-rida-muhammad-ibn-ahmad', name: 'Abu Reda Muhammad ibn Ahmad (German)', dir: 'ltr' },
+    { id: 174, slug: 'translations/german-adel-theodor-khoury', name: 'Adel Theodor Khoury (German)', dir: 'ltr' },
+    { id: 175, slug: 'translations/german-amir-zaidan', name: 'Amir Zaidan (German)', dir: 'ltr' },
+    { id: 176, slug: 'translations/german-frank-bubenheim-and-nadeem', name: 'Frank Bubenheim And Nadeem (German)', dir: 'ltr' },
+    { id: 177, slug: 'translations/gujarati-rabila-al-umry', name: 'Rabila Al Umry (Gujarati)', dir: 'ltr' },
+    { id: 178, slug: 'translations/hausa-gummi', name: 'Muhammad Sani Umar Gumi (Alt) (Hausa)', dir: 'ltr' },
+    { id: 179, slug: 'translations/hindi-muhammad-farooq-khan', name: 'Muhammad Farooq Khan (Alt) (Hindi)', dir: 'ltr' },
+    { id: 180, slug: 'translations/hindi-suhel-farooq-khan', name: 'Suhel Farooq Khan (Alt) (Hindi)', dir: 'ltr' },
+    { id: 181, slug: 'translations/hungarian-dr-ahmed-abdel-rahman-al-hity', name: 'Dr Ahmed Abdel Rahman Al Hity (Hungarian)', dir: 'ltr' },
+    { id: 182, slug: 'translations/ikirundi-gehiti', name: 'Sheikh Gihete Yusufu (Ikirundi)', dir: 'ltr' },
+    { id: 183, slug: 'translations/indonesian-complex', name: 'King Fahad Complex (with Notes) (Indonesian)', dir: 'ltr' },
+    { id: 184, slug: 'translations/indonesian-jalal-ad-din-al-mahalli', name: 'Jalalayn (Indonesian)', dir: 'ltr' },
+    { id: 185, slug: 'translations/indonesian-muhammadquraish', name: 'Muhammad Quraish Shihab (Indonesian)', dir: 'ltr' },
+    { id: 186, slug: 'translations/iranun-abdul-aziz-guro-al-mansour', name: 'Abdul Aziz Guro al Mansour (Iranun)', dir: 'ltr' },
+    { id: 187, slug: 'translations/japanese-saeedsato', name: 'Ohtsuki (Notes) (Japanese)', dir: 'ltr' },
+    { id: 188, slug: 'translations/javanese-muhammad-adnan', name: 'Muhammad Adnan (Javanese)', dir: 'ltr' },
+    { id: 189, slug: 'translations/kannada-abdussalam-puthige', name: 'Abdussalam Puthige (Kannada)', dir: 'ltr' },
+    { id: 190, slug: 'translations/kannada-hamza', name: 'Hamza (Kannada)', dir: 'ltr' },
+    { id: 191, slug: 'translations/kazakh-khalifa-altay', name: 'Khalifa Altay (Kazakh)', dir: 'ltr' },
+    { id: 192, slug: 'translations/kurdish-muhammad-saleh-bamoki', name: 'Muhammad Saleh Bamoki (Kurdish)', dir: 'rtl' },
+    { id: 193, slug: 'translations/kurmanji-abdullah-varli', name: 'Abdullah Varli (Kurmanji)', dir: 'ltr' },
+    { id: 194, slug: 'translations/kyrgyz-shams-al-din-hakim', name: 'Shams al Din Hakim (Kyrgyz)', dir: 'ltr' },
+    { id: 195, slug: 'translations/lingala-zakaria', name: 'Abu Bakr Muhammad Zakaria (Lingala)', dir: 'ltr' },
+    { id: 196, slug: 'translations/macedonian-sheikhhassangil', name: 'Sheikh Hassan Gil (Macedonian)', dir: 'ltr' },
+    { id: 197, slug: 'translations/malayalam-kunhi', name: 'Malayalam Translation(Abdul Hameed and Kunhi) (Malayalam)', dir: 'ltr' },
+    { id: 198, slug: 'translations/maltese-martin-r-zammit', name: 'Martin R Zammit (Maltese)', dir: 'ltr' },
+    { id: 199, slug: 'translations/maranao-guro-alim-saromantang', name: 'Guro Alim Saromantang (Simple) (Maranao)', dir: 'ltr' },
+    { id: 200, slug: 'translations/n-ko-karamo-baba-mamadi-jani', name: 'Karamo Baba Mamadi Jani (N-Ko)', dir: 'rtl' },
+    { id: 201, slug: 'translations/oromo-ababor', name: 'Gali Ababor (Oromo)', dir: 'ltr' },
+    { id: 202, slug: 'translations/punjabi-sharif-kunjahi', name: 'Sharif Kunjahi Translation (Punjabi)', dir: 'rtl' },
+    { id: 203, slug: 'translations/pashto-abdul-wali-khan', name: 'Abdul Wali Khan (Pashto)', dir: 'rtl' },
+    { id: 204, slug: 'translations/persian-ih', name: 'IslamHouse.com (Persian)', dir: 'rtl' },
+    { id: 205, slug: 'translations/persian-sayyed-jalaloddin-mojtabavi', name: 'Mojtabavi (Persian)', dir: 'rtl' },
+    { id: 206, slug: 'translations/romanian-project', name: 'Rwwad (Alt) (Romanian)', dir: 'ltr' },
+    { id: 207, slug: 'translations/rundi-sheikh-amisi-radjabu', name: 'Sheikh Amisi Radjabu (Rundi)', dir: 'ltr' },
+    { id: 208, slug: 'translations/russian-gordy-semyonovich-sablukov', name: 'Gordy Semyonovich Sablukov (Russian)', dir: 'ltr' },
+    { id: 209, slug: 'translations/russian-ignaty-yulianovich-krachkovsky', name: 'Krachkovsky (Russian)', dir: 'ltr' },
+    { id: 210, slug: 'translations/russian-valeriya-porokhova', name: 'Porokhova (Russian)', dir: 'ltr' },
+    { id: 211, slug: 'translations/serbian-rowwad', name: 'Rowwad Translation Center (Serbian)', dir: 'ltr' },
+    { id: 212, slug: 'translations/shona-abdullah-j-madini', name: 'Abdullah J Madini (Shona)', dir: 'ltr' },
+    { id: 213, slug: 'translations/somali-abdullah-hasan-jacob', name: 'Abdullah Hasan Jacob (Somali)', dir: 'ltr' },
+    { id: 214, slug: 'translations/southern-sotho-sheikh-elias-keke', name: 'Sheikh Elias Keke (Sesotho)', dir: 'ltr' },
+    { id: 215, slug: 'translations/spanish-abdul-qader-mouheddine', name: 'Abdul Qader Mouheddine (Spanish)', dir: 'ltr' },
+    { id: 216, slug: 'translations/spanish-muhammad-asad', name: 'Muhammad Asad (Spanish)', dir: 'ltr' },
+    { id: 217, slug: 'translations/spanish-raul-gonzalez-bornez', name: 'Raul Gonzalez Bornez (Spanish)', dir: 'ltr' },
+    { id: 218, slug: 'translations/tagalog-rwwad', name: 'Dar Al-Salam Center (Tagalog)', dir: 'ltr' },
+    { id: 219, slug: 'translations/tajik-khojamirov', name: 'Khojamirov (Simple) (Tajik)', dir: 'ltr' },
+    { id: 220, slug: 'translations/tamil-omar-brief', name: 'Omar Brief (Tamil)', dir: 'ltr' },
+    { id: 221, slug: 'translations/telugu-abdul-raheem', name: 'Telugu Translation (Maulana Abder-Rahim ibn Muhammad) (Telugu)', dir: 'ltr' },
+    { id: 222, slug: 'translations/turkish-abdulbakigolpin', name: 'Abdulbaki Golpin (Turkish)', dir: 'ltr' },
+    { id: 223, slug: 'translations/turkish-alifikriyavuz', name: 'Ali Fikri Yavuz (Turkish)', dir: 'ltr' },
+    { id: 224, slug: 'translations/turkish-celalyldrm', name: 'Celal Yildirim (Turkish)', dir: 'ltr' },
+    { id: 225, slug: 'translations/turkish-diyanetvakfi', name: 'Diyanet Vakfi (Turkish)', dir: 'ltr' },
+    { id: 226, slug: 'translations/turkish-edipyuksel', name: 'Edip Yuksel (Turkish)', dir: 'ltr' },
+    { id: 227, slug: 'translations/turkish-fizilalilkuran', name: 'Fi Zilal al-Quran (Turkish)', dir: 'ltr' },
+    { id: 228, slug: 'translations/turkish-hasanbasricanta', name: 'Hasan Basri Canta (Turkish)', dir: 'ltr' },
+    { id: 229, slug: 'translations/turkish-ibnikesir', name: 'Ibn Kesir (Turkish)', dir: 'ltr' },
+    { id: 230, slug: 'translations/turkish-iskenderalimihr', name: 'Iskender Ali Mihr (Turkish)', dir: 'ltr' },
+    { id: 231, slug: 'translations/turkish-muhammedesed', name: 'Muhammad Asad (Turkish)', dir: 'ltr' },
+    { id: 232, slug: 'translations/turkish-rowwad', name: 'Rowwad Translation Center (Turkish)', dir: 'ltr' },
+    { id: 233, slug: 'translations/turkish-sabanpiris', name: 'Saban Piris (Turkish)', dir: 'ltr' },
+    { id: 234, slug: 'translations/turkish-shahin', name: 'Muslim Shahin (Turkish)', dir: 'ltr' },
+    { id: 235, slug: 'translations/turkish-suatyildirim', name: 'Suat Yildirim (Turkish)', dir: 'ltr' },
+    { id: 236, slug: 'translations/turkish-suleymanates', name: 'Suleyman Ates (Turkish)', dir: 'ltr' },
+    { id: 237, slug: 'translations/turkish-tefhimulkuran', name: 'Tefhim ul-Quran (Turkish)', dir: 'ltr' },
+    { id: 238, slug: 'translations/turkish-yasarnuriozturk', name: 'Yasar Nuri Ozturk (Alt) (Turkish)', dir: 'ltr' },
+    { id: 239, slug: 'translations/uighur-shaykh-muhammad-saleh', name: 'Muhammad Saleh (Uyghur)', dir: 'rtl' },
+    { id: 240, slug: 'translations/urdu-mufti-taqi-usmani', name: 'Mufti Taqi Usmani (Simple) (Urdu)', dir: 'rtl' },
+    { id: 241, slug: 'translations/urdu-shaykh-al-hind-mahmud-al-hasan', name: 'Mahmud Al Hasan (Simplified) (Urdu)', dir: 'rtl' },
+    { id: 242, slug: 'translations/urdu-zeeshan-jawadi', name: 'Syed Zeeshan Haider Jawadi (Urdu)', dir: 'rtl' },
+    { id: 243, slug: 'translations/uzbek-muhammad-sodik-muhammad-yusuf', name: 'Muhammad Sodik Muhammad Yusuf (Uzbek)', dir: 'ltr' },
+    { id: 244, slug: 'translations/vietnamese-hasan-abdul-karim', name: 'Hasan Abdul-Karim (Vietnamese)', dir: 'ltr' },
+    { id: 245, slug: 'translations/vietnamese-rwwad', name: 'Vietnamese Ruwwad Center (Vietnamese)', dir: 'ltr' },
+    { id: 246, slug: 'translations/xhosa-imaam-ismaaeel-ngqoyiyana', name: 'Imaam Ismaeel Ngqoyiyana (Xhosa)', dir: 'ltr' },
+    { id: 247, slug: 'translations/yau-muhammad-bin-abdul-hamid-silika', name: 'Muhammad Bin Abdul Hamid Silika (Alt) (Yau)', dir: 'ltr' },
+    { id: 248, slug: 'translations/zulu-iqembu-lezifundiswa', name: 'Iqembu Lezifundiswa (Zulu)', dir: 'ltr' },
+    { id: 249, slug: 'translations/urdu-tahir-ul-qadri', name: 'Dr. Tahir ul Qadri (Urdu)', dir: 'rtl' },
+    { id: 250, slug: 'translations/urdu-kanzul-iman', name: 'Kanzul Iman (Urdu)', dir: 'rtl' },
+    { id: 251, slug: 'translations/english-tafheem-ul-quran-simple', name: 'Tafheem-ul-Quran (Simple English) (English)', dir: 'ltr' },
+    { id: 252, slug: 'translations/indonesian-sabiq', name: 'The Sabiq Company (Indonesian)', dir: 'ltr' },
+    { id: 253, slug: 'translations/russian-abu-adel', name: 'Abu Adel (Notes) (Russian)', dir: 'ltr' },
+    { id: 254, slug: 'translations/russian-awqaf-egypt', name: 'Ministry of Awqaf (Egypt) (Russian)', dir: 'ltr' },
+    { id: 255, slug: 'translations/urdu-hassan-rizvi', name: 'Dr. Hasan Rizvi (Urdu)', dir: 'rtl' },
+    { id: 256, slug: 'translations/urdu-pir-karam-shah', name: 'Zia ul Quran (Urdu)', dir: 'rtl' },
+    { id: 257, slug: 'translations/english-maarif-ul-quran', name: 'Maarif Ul Quran (Tafsir) (English)', dir: 'ltr' },
+    { id: 258, slug: 'translations/turkish-dar-al-salam', name: 'Dar Al Salam (Turkish)', dir: 'ltr' },
+    { id: 259, slug: 'translations/english-fadel-soliman', name: 'Fadel Soliman (English)', dir: 'ltr' },
+    { id: 260, slug: 'translations/romanian-azzizbek-asadullah', name: 'Azzizbek Asadullah (Romanian)', dir: 'ltr' },
+    { id: 261, slug: 'translations/punjabi-roshan-kakar', name: 'Roshan Kakar Translation (Punjabi)', dir: 'rtl' },
+    { id: 262, slug: 'translations/english-miraneesuddin', name: 'Mir Aneesuddin (English)', dir: 'ltr' },
+    { id: 263, slug: 'translations/english-mustafakhattaba', name: 'Mustafa Khattab (Allah Edition) (English)', dir: 'ltr' },
+    { id: 264, slug: 'translations/english-rowwadtranslati', name: 'Rowwad Translation Center (English)', dir: 'ltr' },
+    { id: 265, slug: 'translations/persian-abdolmohammaday', name: 'Abdolmohammad Ayati (Persian)', dir: 'rtl' },
+    { id: 266, slug: 'translations/persian-abolfazlbahramp', name: 'Abolfazl Bahrampour (Persian)', dir: 'rtl' },
+    { id: 267, slug: 'translations/persian-bahaoddinkhorra', name: 'Baha Oddin Khorramshahi (Persian)', dir: 'rtl' },
+    { id: 268, slug: 'translations/persian-hussainansarian', name: 'Hussain Ansarian (Persian)', dir: 'rtl' },
+    { id: 269, slug: 'translations/persian-mahdielahighoms', name: 'Mahdi Elahi Ghomshei (Persian)', dir: 'rtl' },
+    { id: 270, slug: 'translations/persian-mohammadkazemmo', name: 'Mohammad Kazem Moezzi (Persian)', dir: 'rtl' },
+    { id: 271, slug: 'translations/persian-mohammadmahdifo', name: 'Mohammad Mahdi Fooladvand (Persian)', dir: 'rtl' },
+    { id: 272, slug: 'translations/persian-mohammadsadeqit', name: 'Mohammad Sadeqi Tehrani (Persian)', dir: 'rtl' },
+    { id: 273, slug: 'translations/persian-mohsengharaati', name: 'Mohsen Gharaati (Persian)', dir: 'rtl' },
+    { id: 274, slug: 'translations/persian-mostafakhorramd', name: 'Mostafa Khorramdel (Persian)', dir: 'rtl' },
+    { id: 275, slug: 'translations/persian-nasermakaremshi', name: 'Naser Makarem Shirazi (Persian)', dir: 'rtl' },
+    { id: 276, slug: 'translations/turkish-ademugur', name: 'Adem Ugur (Turkish)', dir: 'ltr' },
+    { id: 277, slug: 'translations/turkish-alibulac', name: 'Ali Bulac (Turkish)', dir: 'ltr' },
+    { id: 278, slug: 'translations/turkish-gultekinonan', name: 'Gultekin Onan (Turkish)', dir: 'ltr' },
+    { id: 279, slug: 'translations/turkish-latinalphabet', name: 'Latin Alphabet (Turkish)', dir: 'ltr' },
+    { id: 280, slug: 'translations/turkish-muhammetabay', name: 'Muhammet Abay (Turkish)', dir: 'ltr' },
+    { id: 281, slug: 'translations/turkish-wwwislamhouseco', name: 'IslamHouse.com (Turkish)', dir: 'ltr' },
+    { id: 282, slug: 'translations/amharic-sadiq-sani', name: 'Sadiq and Sani (Amharic)', dir: 'ltr' },
+    { id: 283, slug: 'translations/arabic-abdur-rehman-tahir', name: 'Arabic Abdur Rehman Tahir Misbahul Quran (Arabic)', dir: 'rtl' },
+    { id: 284, slug: 'translations/punjabi-hadayat-ullah', name: 'Punjabi Hadayat Ullah Digital (Punjabi)', dir: 'rtl' },
+    { id: 285, slug: 'translations/punjabi-hakim-miraj-din', name: 'Punjabi Hakim Miraj Din (Punjabi)', dir: 'rtl' },
+    { id: 286, slug: 'translations/punjabi-tauqeer-aman-khan', name: 'Punjabi Tauqeer Aman Khan (Punjabi)', dir: 'rtl' },
+    { id: 287, slug: 'translations/roman-arabic-eliasy', name: 'Roman Arabic M.A.H. Eliyasee (Roman-Arabic)', dir: 'ltr' },
+    { id: 288, slug: 'translations/roman-urdu-jalandhry', name: 'Roman Urdu - Jalandhry (Urdu)', dir: 'ltr' },
+    { id: 289, slug: 'translations/roman-urdu-maududi', name: 'Roman Urdu - Maududi (Urdu)', dir: 'ltr' },
+    { id: 290, slug: 'translations/saraiki-mufti-abdul-qadir-saeedi', name: 'Saraiki Mufti Abdul Qadir Saeedi (Saraiki)', dir: 'rtl' },
+    { id: 291, slug: 'translations/saraiki-dilshad-kalanchwi', name: 'Saraiki Dilshad Kalanchwi (Saraiki)', dir: 'rtl' },
+    { id: 292, slug: 'translations/urdu-amin-ahsan-islahi', name: 'Amin Ahsan Islahi Tadabbar (Urdu)', dir: 'rtl' },
+    { id: 293, slug: 'translations/urdu-muhammad-tahir-mustafa', name: 'Dr. Muhammad Tahir Mustafa (Urdu)', dir: 'rtl' },
+    { id: 294, slug: 'translations/urdu-dr-usman', name: 'Dr. Usman Al-kitab (Urdu)', dir: 'rtl' },
+    { id: 295, slug: 'translations/urdu-muhammad-hussain-najafi', name: 'Muhammad Hussain Najafi (Urdu)', dir: 'rtl' },
+    { id: 296, slug: 'translations/urdu-shah-abdul-qadir', name: 'Shah Abdul Qadir Mozohul Quran (Urdu)', dir: 'rtl' },
+    { id: 297, slug: 'translations/urdu-shah-rafi-ud-din', name: 'Shah Rafi ud Din (Urdu)', dir: 'rtl' },
+    { id: 298, slug: 'translations/english-ahmed-raza-khan', name: 'English Ahmed Raza Khan Kanzul Imaan (English)', dir: 'ltr' },
+    { id: 299, slug: 'translations/english-mustafakhattabg', name: 'Mustafa Khattab God Edition (English)', dir: 'ltr' },
+    { id: 300, slug: 'translations/english-ummmuhammad', name: 'eng-ummmuhammad (English)', dir: 'ltr' },
+    { id: 301, slug: 'translations/portuguese-samir-el-hayek', name: 'Samir El Hayek (Simple) (Portuguese)', dir: 'ltr' },
+    { id: 302, slug: 'translations/romanian-grigore', name: 'Grigore (Romanian)', dir: 'ltr' },
+    { id: 303, slug: 'translations/romanian-rowwad', name: 'Rowwad Translation Center (Romanian)', dir: 'ltr' },
+    { id: 304, slug: 'translations/rundi-gehiti', name: 'Sheikh Gihete Yusufu (Rundi)', dir: 'ltr' },
+    { id: 305, slug: 'translations/urdu-ahmed-ali', name: 'Urdu Ahmed Ali (Urdu)', dir: 'rtl' },
+    { id: 306, slug: 'translations/gojri-faiz-ul-waheed', name: 'Gojri Translation (Gojri)', dir: 'rtl' },
+    { id: 307, slug: 'translations/hindi-taqi-usmani', name: 'Hindi Taqi Usmani (Hindi)', dir: 'ltr' },
+    { id: 308, slug: 'translations/telugu', name: 'Telugu Translation (Telugu)', dir: 'ltr' },
+    { id: 309, slug: 'translations/marathi', name: 'Marathi Translation (Marathi)', dir: 'ltr' },
+    { id: 310, slug: 'translations/nepali', name: 'Nepali Translation (Nepali)', dir: 'ltr' },
+    { id: 311, slug: 'translations/urdu-tibyan', name: 'Urdu Tibyan (Urdu)', dir: 'rtl' },
+    { id: 312, slug: 'translations/urdu-abdul-salam', name: 'Urdu Abdul Salam (Urdu)', dir: 'rtl' },
+    { id: 313, slug: 'translations/urdu-nighat-hashmi', name: 'Dr. Nighat Hashmi (Urdu)', dir: 'rtl' },
+    { id: 314, slug: 'translations/urdu-mutafiqqa', name: 'Mutafiqqa (Urdu)', dir: 'rtl' },
+    { id: 315, slug: 'translations/urdu-ashraf-ali-thanvi', name: 'Ashraf Ali Thanvi (Urdu)', dir: 'rtl' },
+    { id: 316, slug: 'translations/punjabi-dilshad-kalanchvi', name: 'Dilshad Kalanchvi (Punjabi)', dir: 'rtl' },
+    { id: 317, slug: 'translations/punjabi-mufti-abdul-qadir-saeedi', name: 'Mufti Abdul Qadir Saeedi (Punjabi)', dir: 'rtl' },
+    { id: 318, slug: 'translations/balochi-sheikh-abdul-ghaffar-muhammad', name: 'Sheikh Abdul Ghaffar Muhammad (Balochi)', dir: 'rtl' }
+];
+  let trSlug = TR_TEXT_OPTIONS[0].slug;
+  let trSurahLoaded = 0;
+
+  function stripFootnotes(s) {
+    return String(s || '').replace(/\{\d+\}\.?/g, '').replace(/\s{2,}/g, ' ').trim();
+  }
+  function parseToonTranslationPage(text, wantSurah) {
+    const out = {};
+    for (const line of text.split('\n')) {
+      const m = line.match(/^\s*(\d+),(\d+),"(.*)"\s*,?\s*(\d+:\[.*)?$/);
+      if (!m) continue;
+      const c = Number(m[1]), v = Number(m[2]);
+      if (c !== wantSurah) continue;
+      let t = m[3].replace(/""/g, '"');
+      out[v] = stripFootnotes(t);
+    }
+    return out;
+  }
+  // Display direction for a TOON translation slug ('ltr' default).
+  // trDirMap is populated from the translations.toon index at startup;
+  // falls back to the static dir in TR_TEXT_OPTIONS, then to rtl for Urdu/Arabic slugs.
+  function trDir(slug) {
+    if (trDirMap[slug]) return trDirMap[slug];
+    const o = TR_TEXT_OPTIONS.find(x => x.slug === slug);
+    if (o && o.dir) return o.dir;
+    return (/urdu|arabic|persian|pashto|sindhi|punjabi|saraiki|kurdish|kashmiri|dari|gojri/i.test(slug || '')) ? 'rtl' : 'ltr';
+  }
+  async function loadTrDirIndex() {
+    // translations.toon header: translations[315]{no,id,name,author,lang,script,dir,path,has_footnotes}
+    for (const base of TOON_MIRRORS) {
+      try {
+        const res = await fetch(`${base}/translations.toon`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        for (const line of (await res.text()).split('\n')) {
+          const r = line.split(',');
+          if (r.length < 8 || !/^\d+$/.test(r[0].trim())) continue;
+          trDirMap[r[7].trim()] = r[6].trim();
+        }
+        return;
+      } catch (e) { /* try next mirror */ }
+    }
+  }
+  async function fetchToonText(url) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.text();
+  }
+  async function loadTrVerseText(slug, surah) {
+    const start = START_PAGE_OF_CHAPTERS[surah] ?? 1;
+    const end = (surah < 114 ? (START_PAGE_OF_CHAPTERS[surah + 1] ?? 604) : 604);
+    const merged = {};
+    let ok = false, lastErr = null;
+    for (const base of TOON_MIRRORS) {
+      try {
+        for (let p = start; p <= end; p++) {
+          const txt = await fetchToonText(`${base}/${slug}/pages/${p}.toon`);
+          Object.assign(merged, parseToonTranslationPage(txt, surah));
+        }
+        ok = true;
+        break;
+      } catch (e) { lastErr = e; }
+    }
+    if (!ok) throw lastErr || new Error('TOON fetch failed');
+    trVerseText = merged;
+    trSurahLoaded = surah;
+    renderText();
+    return merged;
+  }
+  function currentSurahId() {
+    const pool = playMode === 'translation' ? trWords : words;
+    if (pool.length) return pool[0].sura || 1;
+    const other = playMode === 'translation' ? words : trWords;
+    if (other.length) return other[0].sura || 1;
+    return 1;
+  }
+  function refreshTrText(silent = false) {
+    if (typeof silent !== 'boolean') silent = false;
+    const slug = els.trTextSelect.value;
+    if (!slug) { trVerseText = {}; trSurahLoaded = 0; renderText(); localStorage.setItem('quran_player_trslug', ''); return; }
+    trSlug = slug;
+    localStorage.setItem('quran_player_trslug', slug);
+    const surah = currentSurahId();
+    if (!silent) els.status.innerHTML = `<span>Fetching translation text (surah ${surah})…</span>`;
+    loadTrVerseText(slug, surah)
+      .then(m => { if (!silent) els.status.innerHTML = `<span>Translation text: <strong class="text-stone-800 dark:text-stone-200">${Object.keys(m).length}</strong> verses (surah ${surah})</span>`; })
+      .catch(err => { if (!silent) els.status.innerHTML = `<span class="text-rose-600 dark:text-rose-400">Translation text failed: ${err.message}</span>`; });
+  }
+  let trSearchFiltered = [];
+  let trSearchActiveIdx = -1;
+
+  function getFilteredTrTextOptions(query) {
+    const q = (query || '').trim().toLowerCase();
+    if (!q) return TR_TEXT_OPTIONS;
+    const tokens = q.split(/\s+/).filter(Boolean);
+    return TR_TEXT_OPTIONS.filter(o => {
+      const hay = `${o.name} ${o.slug} ${o.id}`.toLowerCase();
+      return tokens.every(tok => hay.includes(tok));
+    });
+  }
+
+  function updateTrTextCountBadge(filteredCount) {
+    if (!els.trTextCountBadge) return;
+    const total = TR_TEXT_OPTIONS.length;
+    const q = (els.trTextSearch?.value || '').trim();
+    els.trTextCountBadge.textContent = q ? `(${filteredCount}/${total})` : `(${total})`;
+  }
+
+  function selectTrTextSlug(slug) {
+    // Ensure the selected slug exists in <select> even if a filter is active
+    buildTrTextOptions(getFilteredTrTextOptions(els.trTextSearch?.value || ''), slug);
+    els.trTextSelect.value = slug;
+    trSlug = slug;
+    closeTrTextResults();
+    refreshTrText();
+  }
+
+  function closeTrTextResults() {
+    els.trTextResults?.classList.add('hidden');
+    trSearchActiveIdx = -1;
+  }
+
+  function renderTrTextResults() {
+    if (!els.trTextResults) return;
+    const q = (els.trTextSearch?.value || '').trim();
+    const filtered = getFilteredTrTextOptions(q);
+    trSearchFiltered = [];
+    if (!q || 'none'.includes(q.toLowerCase())) {
+      trSearchFiltered.push({ id: 0, slug: '', name: 'None (Hide translation text)', dir: 'ltr' });
+    }
+    for (const o of filtered) trSearchFiltered.push(o);
+
+    els.trTextResults.innerHTML = '';
+    if (trSearchFiltered.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'px-3 py-2 text-stone-400 dark:text-stone-500 italic';
+      empty.textContent = `No translations matching "${q}"`;
+      els.trTextResults.appendChild(empty);
+      els.trTextResults.classList.remove('hidden');
+      return;
+    }
+
+    if (trSearchActiveIdx < 0 || trSearchActiveIdx >= trSearchFiltered.length) {
+      const curIdx = trSearchFiltered.findIndex(o => o.slug === els.trTextSelect.value);
+      trSearchActiveIdx = q ? (trSearchFiltered[0]?.slug === '' && trSearchFiltered.length > 1 ? 1 : 0) : Math.max(0, curIdx);
+    }
+
+    trSearchFiltered.forEach((o, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const isSelected = o.slug === els.trTextSelect.value;
+      const isActive = idx === trSearchActiveIdx;
+      btn.className = `w-full px-3 py-1.5 text-left flex items-center justify-between gap-2 transition-colors ${
+        isActive
+          ? 'bg-sky-100/90 dark:bg-sky-900/50 text-sky-900 dark:text-sky-200 font-semibold'
+          : isSelected
+            ? 'bg-stone-100 dark:bg-stone-800/80 text-stone-900 dark:text-stone-100 font-semibold'
+            : 'text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800'
+      }`;
+      const left = document.createElement('span');
+      left.className = 'truncate';
+      left.textContent = o.name;
+      btn.appendChild(left);
+
+      if (o.id) {
+        const badge = document.createElement('span');
+        badge.className = 'text-[10px] font-mono text-stone-400 dark:text-stone-500 flex-shrink-0';
+        badge.textContent = `#${o.id}`;
+        btn.appendChild(badge);
+      }
+      btn.addEventListener('mousedown', (e) => {
+        // mousedown fires before input blur so click is never lost
+        e.preventDefault();
+        selectTrTextSlug(o.slug);
+      });
+      els.trTextResults.appendChild(btn);
+    });
+
+    els.trTextResults.classList.remove('hidden');
+    const activeEl = els.trTextResults.children[trSearchActiveIdx];
+    if (activeEl && activeEl.scrollIntoView) {
+      activeEl.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  function initTrTextSelect() {
+    buildTrTextOptions(TR_TEXT_OPTIONS);
+    const saved = localStorage.getItem('quran_player_trslug');
+    els.trTextSelect.value = saved !== null ? saved : (TR_TEXT_OPTIONS[0] ? TR_TEXT_OPTIONS[0].slug : '');
+    trSlug = els.trTextSelect.value;
+    els.trTextSelect.addEventListener('change', refreshTrText);
+    els.trTextRefreshBtn?.addEventListener('click', refreshTrTextOptions);
+
+    if (els.trTextSearch) {
+      els.trTextSearch.addEventListener('focus', () => {
+        renderTrTextResults();
+      });
+      els.trTextSearch.addEventListener('input', () => {
+        const q = els.trTextSearch.value;
+        if (els.trTextSearchClear) {
+          els.trTextSearchClear.classList.toggle('hidden', !q);
+        }
+        const filtered = getFilteredTrTextOptions(q);
+        buildTrTextOptions(filtered);
+        trSearchActiveIdx = -1;
+        renderTrTextResults();
+      });
+      els.trTextSearch.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          if (els.trTextResults?.classList.contains('hidden')) {
+            renderTrTextResults();
+          } else if (trSearchFiltered.length > 0) {
+            trSearchActiveIdx = (trSearchActiveIdx + 1) % trSearchFiltered.length;
+            renderTrTextResults();
+          }
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          if (els.trTextResults?.classList.contains('hidden')) {
+            renderTrTextResults();
+          } else if (trSearchFiltered.length > 0) {
+            trSearchActiveIdx = (trSearchActiveIdx - 1 + trSearchFiltered.length) % trSearchFiltered.length;
+            renderTrTextResults();
+          }
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          if (trSearchFiltered.length > 0) {
+            const pick = trSearchFiltered[Math.max(0, trSearchActiveIdx)] || trSearchFiltered[0];
+            if (pick) selectTrTextSlug(pick.slug);
+          }
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          closeTrTextResults();
+          els.trTextSearch.blur();
+        }
+      });
+    }
+
+    els.trTextSearchClear?.addEventListener('click', () => {
+      if (!els.trTextSearch) return;
+      els.trTextSearch.value = '';
+      els.trTextSearchClear.classList.add('hidden');
+      buildTrTextOptions(TR_TEXT_OPTIONS);
+      trSearchActiveIdx = -1;
+      renderTrTextResults();
+      els.trTextSearch.focus();
+    });
+
+    document.addEventListener('click', (e) => {
+      if (els.trTextCard && !els.trTextCard.contains(e.target)) {
+        closeTrTextResults();
+      }
+    });
+  }
+
+  // Build/rebuild the translation-text dropdown from an options list,
+  // preserving the current selection when still present.
+  function buildTrTextOptions(options, forcedSlug) {
+    const prev = forcedSlug !== undefined ? forcedSlug : (els.trTextSelect.value !== undefined ? els.trTextSelect.value : trSlug);
+    els.trTextSelect.innerHTML = '';
+    const noneOpt = document.createElement('option');
+    noneOpt.value = '';
+    noneOpt.textContent = 'None';
+    els.trTextSelect.appendChild(noneOpt);
+
+    // Keep the currently selected option in the <select> even if filtered out while typing
+    const hasPrevInFiltered = !prev || options.some(o => o.slug === prev);
+    if (!hasPrevInFiltered && prev) {
+      const curObj = TR_TEXT_OPTIONS.find(o => o.slug === prev);
+      if (curObj) {
+        const curOpt = document.createElement('option');
+        curOpt.value = curObj.slug;
+        curOpt.textContent = `${curObj.name} (selected)`;
+        els.trTextSelect.appendChild(curOpt);
+      }
+    }
+
+    for (const o of options) {
+      const opt = document.createElement('option');
+      opt.value = o.slug;
+      opt.textContent = o.name;
+      els.trTextSelect.appendChild(opt);
+    }
+    const stillThere = prev === '' || options.some(o => o.slug === prev) || TR_TEXT_OPTIONS.some(o => o.slug === prev);
+    els.trTextSelect.value = stillThere ? prev : (options[0] ? options[0].slug : '');
+    trSlug = els.trTextSelect.value;
+    updateTrTextCountBadge(options.length);
+  }
+
+  // Fetch the latest translation list from the quran-api-toon repo
+  // (translations.toon index, same source `loadTrDirIndex` uses) so new
+  // translations appear without editing this file.
+  async function refreshTrTextOptions() {
+    const btn = els.trTextRefreshBtn;
+    const prevText = btn ? btn.innerHTML : '';
+    if (btn) { btn.disabled = true; btn.innerHTML = 'Loading…'; }
+    els.status.innerHTML = `<span>Fetching latest translation list from repo…</span>`;
+    let lastErr = null;
+    for (const base of TOON_MIRRORS) {
+      try {
+        const res = await fetch(`${base}/translations.toon`, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const rows = parseTranslationsIndex(await res.text());
+        if (rows.length === 0) throw new Error('empty translation index');
+        for (const r of rows) trDirMap[r.slug] = r.dir;
+        // Replace static list in place so ?trtext= id/slug lookup keeps working
+        TR_TEXT_OPTIONS.length = 0;
+        for (const r of rows) TR_TEXT_OPTIONS.push(r);
+        const keptSlug = els.trTextSelect.value;
+        const filtered = getFilteredTrTextOptions(els.trTextSearch?.value || '');
+        buildTrTextOptions(filtered, keptSlug);
+        if (keptSlug && els.trTextSelect.value !== keptSlug && keptSlug !== '') {
+          els.trTextSelect.value = keptSlug; // unknown custom slug: keep it selected
+          trSlug = keptSlug;
+        }
+        els.status.innerHTML = `<span>Translation list refreshed: <strong class="text-stone-800 dark:text-stone-200">${rows.length}</strong> translations available</span>`;
+        if (btn) { btn.disabled = false; btn.innerHTML = prevText; }
+        return;
+      } catch (e) { lastErr = e; }
+    }
+    els.status.innerHTML = `<span class="text-rose-600 dark:text-rose-400">Translation list refresh failed: ${(lastErr && lastErr.message) || 'network error'} — using built-in list</span>`;
+    if (btn) { btn.disabled = false; btn.innerHTML = prevText; }
+  }
+
+  // Parse translations.toon index: header translations[N]{...} then CSV rows
+  // no,id,name,author,lang,script,dir,path,has_footnotes
+  function parseTranslationsIndex(text) {
+    const out = [];
+    for (const line of text.split('\n')) {
+      const t = line.trim();
+      if (!t || !/^\d+,/.test(t)) continue;
+      const cols = splitCsvLine(t);
+      if (cols.length < 8) continue;
+      const num = Number(cols[0]);
+      if (!Number.isFinite(num)) continue;
+      const slug = (cols[7] || '').trim();
+      if (!slug) continue;
+      const lang = (cols[4] || '').trim();
+      out.push({
+        id: num,
+        slug,
+        name: `${(cols[2] || cols[1] || slug).trim()}${lang ? ` (${capLang(lang)})` : ''}`,
+        dir: (cols[6] || 'ltr').trim() === 'rtl' ? 'rtl' : 'ltr',
+      });
+    }
+    return out;
+  }
+  function splitCsvLine(line) {
+    const cols = [];
+    let cur = '', inQ = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (inQ) {
+        if (ch === '"') {
+          if (line[i + 1] === '"') { cur += '"'; i++; }
+          else inQ = false;
+        } else cur += ch;
+      } else if (ch === '"') inQ = true;
+      else if (ch === ',') { cols.push(cur); cur = ''; }
+      else cur += ch;
+    }
+    cols.push(cur);
+    return cols;
+  }
+  function capLang(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 
   function applyAlignmentRecords(rawRecords, sourceLabel) {
     words = normalizeWordRecords(rawRecords);
     repeatSites = groupRepeatSites(words);
     ({ displayWords, cueToDisplayIdx } = buildDisplayMapping(words));
     currentIdx = -1;
+    activeCueIdx = -1;
+    clearHighlightQueue();
+    lastAudioTime = -1;
     renderText();
     renderTimeline();
     updateTimelinePlayhead();
@@ -866,11 +3016,21 @@
 
   function loadCustomAudioFile(file) {
     if (!file) return;
+    isVerseAudioMode = false;
+    versePlaylist = [];
+    currentVerseIdx = -1;
+    totalDuration = 0;
+    if (els.hfVerseInfoBar) els.hfVerseInfoBar.classList.add('hidden');
+    if (playMode === 'translation') setPlayMode('arabic');
     const url = URL.createObjectURL(file);
     els.audio.src = url;
     els.audio.load();
     els.audioFileLabel.textContent = file.name;
-    els.status.innerHTML = `<span>Audio loaded: <code class="bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 px-1 py-0.5 rounded">${file.name}</code></span>`;
+    if (els.audioUrlInput) els.audioUrlInput.value = '';
+    renderTimeline();
+    updateTimelinePlayhead();
+    const alignInfo = words.length > 0 ? ` — <strong class="text-stone-800 dark:text-stone-200">${words.length}</strong> words, <strong class="text-amber-700 dark:text-amber-400">${repeatSites.length}</strong> repeat site(s)` : '';
+    els.status.innerHTML = `<span>Audio loaded: <code class="bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 px-1 py-0.5 rounded">${file.name}</code>${alignInfo}</span>`;
   }
 
   // --- Protobuf Decoder for Surah .pb files ---
@@ -998,7 +3158,14 @@
           const suraNum = json.metadata?.surah_id ?? Number((v.key || '1:1').split(':')[0]) ?? 1;
           const seenIndices = new Set();
           let prevWi = 0;
-          for (const w of (v.segments || v.words || [])) {
+          const segsOrWords = v.segments || v.words || [];
+          const surahStartMs = Number(v.surahStartMs || 0);
+          const isVerseRelative = surahStartMs > 0 && segsOrWords.some(w => {
+            const st = (w.startTime !== undefined) ? w.startTime : (w.start !== undefined ? (w.start > 1000 ? w.start : w.start * 1000) : 0);
+            return st < surahStartMs;
+          });
+          const timeOffsetSec = isVerseRelative ? (surahStartMs / 1000) : 0;
+          for (const w of segsOrWords) {
             const wi = w.wordIndex !== undefined ? Number(w.wordIndex) : (prevWi + 1);
             let isRepeat = Boolean(w.is_repeat);
             if (w.is_repeat === undefined) {
@@ -1008,10 +3175,16 @@
             }
             seenIndices.add(wi);
             prevWi = wi;
+            let rawStart = (w.startTime !== undefined) ? (w.startTime / 1000) : (w.start !== undefined ? (w.start > 1000 ? w.start / 1000 : w.start) : 0);
+            let rawEnd = (w.endTime !== undefined) ? (w.endTime / 1000) : (w.end !== undefined ? (w.end > 1000 ? w.end / 1000 : w.end) : 0);
+            if (timeOffsetSec > 0) {
+              rawStart += timeOffsetSec;
+              rawEnd += timeOffsetSec;
+            }
             list.push({
               word: w.text || w.word,
-              start: (w.startTime ?? w.start ?? 0) > 1000 ? (w.startTime / 1000) : (w.startTime ?? w.start),
-              end: (w.endTime ?? w.end ?? 0) > 1000 ? (w.endTime / 1000) : (w.endTime ?? w.end),
+              start: rawStart,
+              end: rawEnd,
               aya: ayaNum,
               sura: suraNum,
               wi: wi,
@@ -1019,61 +3192,119 @@
             });
           }
         }
-      } else if (json.records || json.cues) {
-        list = json.records || json.cues;
+      } else if (json.records || json.cues || json.words || json.segments) {
+        list = json.records || json.cues || json.words || json.segments;
+      } else if (typeof json === 'object' && json !== null) {
+        // Support verse-keyed maps like { "71:1": [ [0.0, 0.68, "word"], ... ] }
+        const keys = Object.keys(json).filter(k => /^\d+:\d+$/.test(k.trim()));
+        if (keys.length > 0) {
+          keys.sort((a, b) => {
+            const [s1, a1] = a.split(':').map(Number);
+            const [s2, a2] = b.split(':').map(Number);
+            return (s1 - s2) || (a1 - a2);
+          });
+          for (const k of keys) {
+            const [sura, aya] = k.split(':').map(Number);
+            const val = json[k];
+            if (Array.isArray(val)) {
+              let wi = 1;
+              for (const item of val) {
+                if (Array.isArray(item)) {
+                  list.push({
+                    word: String(item[2] ?? item[0] ?? '').trim(),
+                    start: Number(item[0] > 1000 ? item[0] / 1000 : item[0]),
+                    end: Number(item[1] > 1000 ? item[1] / 1000 : item[1]),
+                    sura,
+                    aya,
+                    wi: wi++,
+                    is_repeat: Boolean(item[3] ?? false)
+                  });
+                } else if (typeof item === 'object' && item !== null) {
+                  list.push({
+                    word: String(item.word || item.text || '').trim(),
+                    start: Number(item.startTime !== undefined ? item.startTime / 1000 : (item.start > 1000 ? item.start / 1000 : item.start || 0)),
+                    end: Number(item.endTime !== undefined ? item.endTime / 1000 : (item.end > 1000 ? item.end / 1000 : item.end || 0)),
+                    sura: item.sura || item.surah || sura,
+                    aya: item.aya || item.ayah || aya,
+                    wi: item.wi || item.wordIndex || wi++,
+                    is_repeat: Boolean(item.is_repeat ?? false)
+                  });
+                }
+              }
+            }
+          }
+        }
       }
       return list;
     }
     return parseSrtText(text);
   }
 
+  function pbToRecordList(parsed, fname) {
+    const list = [];
+    for (const v of parsed.verses) {
+      const ayaNum = parseInt((v.key || '1:1').split(':')[1] || '1', 10);
+      const suraNum = parsed.surahId || parseInt((v.key || '1:1').split(':')[0] || '1', 10);
+      const seenIndices = new Set();
+      let prevWi = 0;
+      for (const w of v.words) {
+        const wi = w.wordIndex || (prevWi + 1);
+        let isRepeat = false;
+        if (seenIndices.has(wi) || (wi <= prevWi && prevWi > 0)) {
+          isRepeat = true;
+        }
+        seenIndices.add(wi);
+        prevWi = wi;
+        list.push({
+          word: w.text,
+          start: w.startTime / 1000,
+          end: w.endTime / 1000,
+          aya: ayaNum,
+          sura: suraNum,
+          wi: wi,
+          is_repeat: isRepeat,
+        });
+      }
+    }
+    return list;
+  }
+
   async function loadCustomAlignmentFile(file) {
     if (!file) return;
+    isVerseAudioMode = false;
+    versePlaylist = [];
+    currentVerseIdx = -1;
+    if (els.hfVerseInfoBar) els.hfVerseInfoBar.classList.add('hidden');
+    if (playMode === 'translation') setPlayMode('arabic');
     els.status.innerHTML = `<span>Parsing <code class="bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 px-1 py-0.5 rounded">${file.name}</code>…</span>`;
     els.jsonFileLabel.textContent = file.name;
+    if (els.alignUrlInput) els.alignUrlInput.value = '';
     try {
-      if (file.name.endsWith('.pb') || file.type === 'application/x-protobuf' || file.type === 'application/octet-stream') {
+      let list = [];
+      const lowerName = file.name.toLowerCase();
+      if (lowerName.endsWith('.pb') || file.type === 'application/x-protobuf' || file.type === 'application/octet-stream') {
         const arrayBuf = await file.arrayBuffer();
         const parsed = parseSurahPb(new Uint8Array(arrayBuf));
-        const list = [];
-        for (const v of parsed.verses) {
-          const ayaNum = parseInt((v.key || '1:1').split(':')[1] || '1', 10);
-          const suraNum = parsed.surahId || parseInt((v.key || '1:1').split(':')[0] || '1', 10);
-          const seenIndices = new Set();
-          let prevWi = 0;
-          for (const w of v.words) {
-            const wi = w.wordIndex || (prevWi + 1);
-            let isRepeat = false;
-            if (seenIndices.has(wi) || (wi <= prevWi && prevWi > 0)) {
-              isRepeat = true;
-            }
-            seenIndices.add(wi);
-            prevWi = wi;
-            list.push({
-              word: w.text,
-              start: w.startTime / 1000,
-              end: w.endTime / 1000,
-              aya: ayaNum,
-              sura: suraNum,
-              wi: wi,
-              is_repeat: isRepeat,
-            });
-          }
-        }
-        applyAlignmentRecords(list, file.name);
+        list = pbToRecordList(parsed, file.name);
       } else {
         const text = await file.text();
-        const list = parseJsonOrSrtText(text);
-        applyAlignmentRecords(list, file.name);
+        list = parseJsonOrSrtText(text);
       }
+      if (!list || list.length === 0) {
+        throw new Error(`No timing cues found in ${file.name}`);
+      }
+      applyAlignmentRecords(list, file.name);
+      // Refresh verse text in background without replacing the status message
+      if (els.trTextSelect && els.trTextSelect.value) refreshTrText(true);
     } catch (err) {
       els.status.innerHTML = `<span class="text-rose-600 dark:text-rose-400">Failed to parse ${file.name}: ${err.message}</span>`;
     }
   }
 
   function jumpToRepeat(dir) {
+    if (playMode === 'translation') return; // repeats are an Arabic-track feature
     if (repeatSites.length === 0) return;
-    const t = els.audio.currentTime;
+    const t = getArabicCurrentTime();
     let target = null;
     if (dir > 0) {
       target = repeatSites.find(s => s.start > t + 0.5) || repeatSites[0];
@@ -1082,8 +3313,13 @@
       target = prevs.length > 0 ? prevs[prevs.length - 1] : repeatSites[repeatSites.length - 1];
     }
     if (target) {
-      els.audio.currentTime = Math.max(0, target.start - REPEAT_JUMP_LEAD_SEC);
-      els.audio.play().catch(() => {});
+      const seekTime = Math.max(0, target.start - REPEAT_JUMP_LEAD_SEC);
+      if (isVerseAudioMode && versePlaylist.length > 0) {
+        seekToGlobalArabicTime(seekTime, true);
+      } else {
+        els.audio.currentTime = seekTime;
+        els.audio.play().catch(() => {});
+      }
     }
   }
 
@@ -1092,30 +3328,223 @@
     setWordNumbersVisible(!isChecked);
   }
 
-  els.speedBtn.addEventListener('click', () => {
-    speedIdx = (speedIdx + 1) % SPEEDS.length;
-    els.audio.playbackRate = SPEEDS[speedIdx];
-    els.speedBtn.textContent = `${SPEEDS[speedIdx].toFixed(2).replace(/0$/, '')}x`;
+  function setSpeed(rate, closeMenu = true) {
+    const val = parseFloat(rate);
+    const idx = SPEEDS.findIndex(s => Math.abs(s - val) < 0.01);
+    if (idx !== -1) {
+      speedIdx = idx;
+    }
+    const currentRate = SPEEDS[speedIdx];
+    els.audio.playbackRate = currentRate;
+    try { els.trAudio.playbackRate = currentRate; } catch (e) {}
+    if (els.speedDisplay) {
+      els.speedDisplay.textContent = `${currentRate.toFixed(2).replace(/0$/, '')}x`;
+    }
+    localStorage.setItem('quran_player_speed', currentRate.toString());
+    renderSpeedMenu();
+    if (closeMenu && els.speedMenu) {
+      els.speedMenu.classList.add('hidden');
+      els.speedBtn?.setAttribute('aria-expanded', 'false');
+    }
+  }
+
+  function renderSpeedMenu() {
+    if (!els.speedOptions) return;
+    els.speedOptions.innerHTML = '';
+    for (const s of SPEEDS) {
+      const isCur = Math.abs(s - SPEEDS[speedIdx]) < 0.01;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `w-full px-3 py-1.5 flex items-center justify-between text-left gap-3 transition-colors text-xs md:text-sm ${
+        isCur
+          ? 'bg-amber-100/70 dark:bg-amber-900/40 text-amber-900 dark:text-amber-200 font-semibold'
+          : 'text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800'
+      }`;
+      const label = s === 1.0 ? '1.0x (Normal)' : `${s.toFixed(2).replace(/0$/, '')}x`;
+      btn.innerHTML = `<span>${label}</span>${isCur ? '<svg class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>' : ''}`;
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setSpeed(s, true);
+      });
+      els.speedOptions.appendChild(btn);
+    }
+  }
+
+  els.speedBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const isClosed = els.speedMenu.classList.contains('hidden');
+    if (isClosed) {
+      renderSpeedMenu();
+      els.speedMenu.classList.remove('hidden');
+      els.speedBtn.setAttribute('aria-expanded', 'true');
+    } else {
+      els.speedMenu.classList.add('hidden');
+      els.speedBtn.setAttribute('aria-expanded', 'false');
+    }
+  });
+
+  document.addEventListener('click', (e) => {
+    if (els.speedContainer && !els.speedContainer.contains(e.target)) {
+      els.speedMenu?.classList.add('hidden');
+      els.speedBtn?.setAttribute('aria-expanded', 'false');
+    }
   });
 
   els.playPauseBtn.addEventListener('click', () => {
-    if (els.audio.paused) els.audio.play().catch(() => {});
-    else els.audio.pause();
+    const el = activeAudioEl();
+    if (el.paused) {
+      if (playMode === 'both' && bothAya == null) {
+        const all = sortedAyahs();
+        if (all.length) startFromAya(all[0]);
+        else el.play().catch(() => {});
+      } else if (playMode === 'translation' && els.trAudio.currentTime <= 0.01) {
+        const all = sortedAyahs(trWords);
+        if (trWords.length && all.length) startFromAya(all[0]);
+        else el.play().catch(() => {});
+      } else {
+        el.play().catch(() => {});
+      }
+    } else {
+      if (playMode === 'both') {
+        bothSuppressEvents = true;
+        try { els.audio.pause(); } catch (e) {}
+        try { els.trAudio.pause(); } catch (e) {}
+        bothSuppressEvents = false;
+      } else {
+        el.pause();
+      }
+    }
   });
 
+  // --- Arabic audio events ---
   els.audio.addEventListener('play', () => {
+    if (bothSuppressEvents) return;
+    if (playMode === 'both' && bothPhase === 'translation') return;
     els.playIcon.classList.add('hidden');
     els.pauseIcon.classList.remove('hidden');
+    startPlaybackLoop();
   });
   els.audio.addEventListener('pause', () => {
+    if (bothSuppressEvents) return;
+    if (playMode === 'both' && bothPhase === 'translation') return;
     els.pauseIcon.classList.add('hidden');
     els.playIcon.classList.remove('hidden');
+    stopPlaybackLoop();
+  });
+  els.audio.addEventListener('ended', () => {
+    if (bothSuppressEvents) return;
+    if (isVerseAudioMode && versePlaylist.length > 0) {
+      if (currentVerseIdx + 1 < versePlaylist.length) {
+        loadAndPlayVerse(currentVerseIdx + 1, 0, true);
+        return;
+      }
+    }
+    els.pauseIcon.classList.add('hidden');
+    els.playIcon.classList.remove('hidden');
+    stopPlaybackLoop();
   });
 
-  els.customAudioInput.addEventListener('change', (e) => {
+  // --- Translation audio events ---
+  els.trAudio.addEventListener('play', () => {
+    if (bothSuppressEvents) return;
+    els.playIcon.classList.add('hidden');
+    els.pauseIcon.classList.remove('hidden');
+    startPlaybackLoop();
+  });
+  els.trAudio.addEventListener('pause', () => {
+    if (bothSuppressEvents) return;
+    els.pauseIcon.classList.add('hidden');
+    els.playIcon.classList.remove('hidden');
+    stopPlaybackLoop();
+  });
+  els.trAudio.addEventListener('ended', () => {
+    if (bothSuppressEvents) return;
+    if (playMode === 'translation') {
+      els.pauseIcon.classList.add('hidden');
+      els.playIcon.classList.remove('hidden');
+      stopPlaybackLoop();
+    }
+    // In Both mode, end-of-translation-ayah is handled by bothSequencerTick
+  });
+  els.trAudio.addEventListener('seeked', () => {
+    trHighlightQueue = [];
+    trActiveCueIdx = -1;
+    trLastAudioTime = els.trAudio.currentTime;
+    if (playMode === 'translation' || (playMode === 'both' && bothPhase === 'translation')) { onTrTimeUpdate(true); updateTimelinePlayhead(); }
+  });
+  els.trAudio.addEventListener('timeupdate', () => {
+    if (playMode === 'translation' || (playMode === 'both' && bothPhase === 'translation')) { onTrTimeUpdate(); updateTimelinePlayhead(); }
+  });
+  els.trAudio.addEventListener('loadedmetadata', () => {
+    trTotalDuration = els.trAudio.duration || 0;
+    els.trAudio.playbackRate = SPEEDS[speedIdx];
+    updateTimelinePlayhead();
+  });
+  els.audio.addEventListener('seeked', () => {
+    clearHighlightQueue();
+    activeCueIdx = -1;
+    lastAudioTime = els.audio.currentTime;
+    onTimeUpdate(true);
+    updateTimelinePlayhead();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && !els.audio.paused) {
+      startPlaybackLoop();
+    }
+  });
+
+  // File input card click delegation & input resets
+  els.audioDropCard?.addEventListener('click', (e) => {
+    if (e.target !== els.customAudioInput) els.customAudioInput?.click();
+  });
+  els.jsonDropCard?.addEventListener('click', (e) => {
+    if (e.target !== els.customJsonInput) els.customJsonInput?.click();
+  });
+  els.trAudioDropCard?.addEventListener('click', (e) => {
+    if (e.target !== els.customTrAudioInput) els.customTrAudioInput?.click();
+  });
+  els.trJsonDropCard?.addEventListener('click', (e) => {
+    if (e.target !== els.customTrJsonInput) els.customTrJsonInput?.click();
+  });
+
+  els.customAudioInput?.addEventListener('click', (e) => { e.target.value = ''; });
+  els.customJsonInput?.addEventListener('click', (e) => { e.target.value = ''; });
+  els.customTrAudioInput?.addEventListener('click', (e) => { e.target.value = ''; });
+  els.customTrJsonInput?.addEventListener('click', (e) => { e.target.value = ''; });
+
+  els.customAudioInput?.addEventListener('change', (e) => {
     if (e.target.files && e.target.files[0]) loadCustomAudioFile(e.target.files[0]);
   });
-  els.customJsonInput.addEventListener('change', (e) => {
+  els.customTrAudioInput?.addEventListener('change', (e) => {
+    if (e.target.files && e.target.files[0]) loadTrAudioFile(e.target.files[0]);
+  });
+  els.customTrJsonInput?.addEventListener('change', async (e) => {
+    if (!(e.target.files && e.target.files[0])) return;
+    const f = e.target.files[0];
+    els.trJsonFileLabel.textContent = f.name;
+    try {
+      let list;
+      const lowerName = f.name.toLowerCase();
+      if (lowerName.endsWith('.pb') || f.type === 'application/x-protobuf' || f.type === 'application/octet-stream') {
+        const buf = await f.arrayBuffer();
+        list = pbToRecordList(parseSurahPb(new Uint8Array(buf)), f.name);
+      } else {
+        list = parseJsonOrSrtText(await f.text());
+      }
+      if (!list || list.length === 0) throw new Error(`No timing cues found in ${f.name}`);
+      applyTrAlignmentRecords(list, f.name);
+      // Refresh verse text for the newly loaded surah in the background
+      if (els.trTextSelect.value) refreshTrText(true);
+    } catch (err) {
+      els.status.innerHTML = `<span class="text-rose-600 dark:text-rose-400">Failed to parse ${f.name}: ${err.message}</span>`;
+    }
+  });
+
+  // Mode buttons + persistence
+  els.modeArabic?.addEventListener('click', () => setPlayMode('arabic'));
+  els.modeTranslation?.addEventListener('click', () => setPlayMode('translation'));
+  els.modeBoth?.addEventListener('click', () => setPlayMode('both'));
+  els.customJsonInput?.addEventListener('change', (e) => {
     if (e.target.files && e.target.files[0]) loadCustomAlignmentFile(e.target.files[0]);
   });
 
@@ -1123,28 +3552,70 @@
   window.addEventListener('drop', (e) => {
     e.preventDefault();
     if (!e.dataTransfer || !e.dataTransfer.files) return;
-    for (const f of e.dataTransfer.files) {
-      if (f.type.startsWith('audio/') || /\.(mp3|wav|opus|m4a|flac|ogg)$/i.test(f.name)) {
-        loadCustomAudioFile(f);
-      } else if (/\.(json|pb|srt)$/i.test(f.name)) {
-        loadCustomAlignmentFile(f);
+    const files = [...e.dataTransfer.files];
+    const audios = files.filter(f => f.type.startsWith('audio/') || /\.(mp3|wav|opus|m4a|flac|ogg)$/i.test(f.name));
+    const aligns = files.filter(f => /\.(json|pb|srt)$/i.test(f.name));
+    // Heuristic: files with tr/translation/urdu in the name go to the translation track
+    const isTrName = (n) => /(\btr\b|trans|urdu|translation)/i.test(n);
+    for (const f of audios) {
+      if (audios.length > 1 && isTrName(f.name)) loadTrAudioFile(f);
+      else if (audios.length > 1 && !audios.some(x => isTrName(x.name))) loadCustomAudioFile(f);
+      else if (audios.length === 1) {
+        if (playMode === 'translation') loadTrAudioFile(f);
+        else loadCustomAudioFile(f);
+      } else loadCustomAudioFile(f);
+    }
+    for (const f of aligns) {
+      if (aligns.length > 1 && isTrName(f.name)) {
+        els.trJsonFileLabel.textContent = f.name;
+        f.arrayBuffer && f.name.endsWith('.pb')
+          ? f.arrayBuffer().then(buf => applyTrAlignmentRecords(pbToRecordList(parseSurahPb(new Uint8Array(buf)), f.name), f.name))
+          : f.text().then(t => applyTrAlignmentRecords(parseJsonOrSrtText(t), f.name));
       }
+      else if (aligns.length > 1 && !aligns.some(x => isTrName(x.name))) loadCustomAlignmentFile(f);
+      else if (aligns.length === 1) {
+        if (playMode === 'translation') {
+          els.trJsonFileLabel.textContent = f.name;
+          if (f.name.endsWith('.pb')) f.arrayBuffer().then(buf => applyTrAlignmentRecords(pbToRecordList(parseSurahPb(new Uint8Array(buf)), f.name), f.name));
+          else f.text().then(t => applyTrAlignmentRecords(parseJsonOrSrtText(t), f.name));
+        }
+        else loadCustomAlignmentFile(f);
+      } else loadCustomAlignmentFile(f);
     }
   });
 
+  // Paste-link URL loaders
+  els.audioUrlLoadBtn?.addEventListener('click', () => loadAudioFromUrl(els.audioUrlInput?.value, 'arabic'));
+  els.alignUrlLoadBtn?.addEventListener('click', () => loadAlignmentFromUrl(els.alignUrlInput?.value, 'arabic'));
+  els.trAudioUrlLoadBtn?.addEventListener('click', () => loadAudioFromUrl(els.trAudioUrlInput?.value, 'translation'));
+  els.trAlignUrlLoadBtn?.addEventListener('click', () => loadAlignmentFromUrl(els.trAlignUrlInput?.value, 'translation'));
+  els.urlLoadAllBtn?.addEventListener('click', loadAllPastedUrls);
+  els.urlCopyShareBtn?.addEventListener('click', copyShareLink);
+  for (const [inputEl, loader] of [
+    [els.audioUrlInput, () => loadAudioFromUrl(els.audioUrlInput?.value, 'arabic')],
+    [els.alignUrlInput, () => loadAlignmentFromUrl(els.alignUrlInput?.value, 'arabic')],
+    [els.trAudioUrlInput, () => loadAudioFromUrl(els.trAudioUrlInput?.value, 'translation')],
+    [els.trAlignUrlInput, () => loadAlignmentFromUrl(els.trAlignUrlInput?.value, 'translation')],
+  ]) {
+    inputEl?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); loader(); }
+    });
+  }
+
   // Global Keyboard Shortcuts
   window.addEventListener('keydown', (e) => {
-    if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
+    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
     if (e.code === 'Space') {
       e.preventDefault();
-      if (els.audio.paused) els.audio.play().catch(() => {});
-      else els.audio.pause();
+      els.playPauseBtn.click();
     } else if (e.code === 'ArrowLeft') {
       e.preventDefault();
-      els.audio.currentTime = Math.max(0, els.audio.currentTime - 5);
+      const el = activeAudioEl();
+      el.currentTime = Math.max(0, el.currentTime - 5);
     } else if (e.code === 'ArrowRight') {
       e.preventDefault();
-      els.audio.currentTime = Math.min(els.audio.duration || 0, els.audio.currentTime + 5);
+      const el = activeAudioEl();
+      el.currentTime = Math.min(el.duration || 0, el.currentTime + 5);
     } else if (e.key === 'j' || e.key === 'J') {
       jumpToRepeat(1);
     } else if (e.key === 'k' || e.key === 'K') {
@@ -1156,101 +3627,167 @@
     } else if (e.key === 's' || e.key === 'S') {
       if (els.autoscroll) els.autoscroll.checked = !els.autoscroll.checked;
     } else if (e.key === '[' || e.key === ']') {
-      speedIdx = (speedIdx + (e.key === ']' ? 1 : SPEEDS.length - 1)) % SPEEDS.length;
-      els.audio.playbackRate = SPEEDS[speedIdx];
-      els.speedBtn.textContent = `${SPEEDS[speedIdx].toFixed(2).replace(/0$/, '')}x`;
+      if (e.key === ']') {
+        speedIdx = Math.min(SPEEDS.length - 1, speedIdx + 1);
+      } else {
+        speedIdx = Math.max(0, speedIdx - 1);
+      }
+      setSpeed(SPEEDS[speedIdx], true);
+    } else if (e.key === '{' || e.key === '}') {
+      if (e.key === '}') {
+        syncOffsetMs = Math.min(1000, syncOffsetMs + 25);
+      } else {
+        syncOffsetMs = Math.max(-500, syncOffsetMs - 25);
+      }
+      localStorage.setItem('quran_player_sync_offset', syncOffsetMs);
+      updateSyncOffsetUI();
+      if (!els.audio.paused) onTimeUpdate(true);
     }
   });
 
-  els.audio.addEventListener('timeupdate', () => { onTimeUpdate(); updateTimelinePlayhead(); });
+  els.syncOffsetMinus?.addEventListener('click', () => {
+    syncOffsetMs = Math.max(-500, syncOffsetMs - 25);
+    localStorage.setItem('quran_player_sync_offset', syncOffsetMs);
+    updateSyncOffsetUI();
+    if (!els.audio.paused) onTimeUpdate(true);
+  });
+  els.syncOffsetPlus?.addEventListener('click', () => {
+    syncOffsetMs = Math.min(1000, syncOffsetMs + 25);
+    localStorage.setItem('quran_player_sync_offset', syncOffsetMs);
+    updateSyncOffsetUI();
+    if (!els.audio.paused) onTimeUpdate(true);
+  });
+  updateSyncOffsetUI();
+
+  els.audio.addEventListener('timeupdate', () => { if (playMode !== 'translation') { onTimeUpdate(); updateTimelinePlayhead(); } });
   els.audio.addEventListener('loadedmetadata', () => {
-    totalDuration = els.audio.duration || 0;
+    if (!isVerseAudioMode) {
+      totalDuration = els.audio.duration || 0;
+    }
+    els.audio.playbackRate = SPEEDS[speedIdx];
     renderTimeline();
     updateTimelinePlayhead();
   });
   els.timeline.addEventListener('click', (e) => {
-    const dur = totalDuration > 0 ? totalDuration : (words.length > 0 ? words[words.length - 1].end : 0);
+    const el = activeAudioEl();
+    const isTr = (el === els.trAudio);
+    const cueList = isTr ? trWords : words;
+    const baseDur = isTr ? trTotalDuration : totalDuration;
+    const dur = baseDur > 0 ? baseDur : (cueList.length > 0 ? cueList[cueList.length - 1].end : 0);
     if (!dur) return;
     const rect = els.timeline.getBoundingClientRect();
     const pct = (e.clientX - rect.left) / rect.width;
-    els.audio.currentTime = pct * dur;
+    const targetSec = Math.max(0, Math.min(dur, pct * dur));
+    if (!isTr && isVerseAudioMode && versePlaylist.length > 0) {
+      seekToGlobalArabicTime(targetSec, !els.audio.paused);
+    } else {
+      el.currentTime = targetSec;
+    }
   });
 
   els.prevRepeatBtn.addEventListener('click', () => jumpToRepeat(-1));
   els.nextRepeatBtn.addEventListener('click', () => jumpToRepeat(1));
 
   // Handle URL Query Parameters (e.g. ?audio=...&align=... or ?audio=...&pb=...)
+  // Extended: &traudio=... &tralign=... &trtext=<slug|id> &mode=arabic|translation|both
+  // Also fills the paste-link inputs so the URLs stay visible/editable.
   (() => {
     const params = new URLSearchParams(window.location.search);
     const audioUrl = params.get('audio');
     const alignUrl = params.get('align') || params.get('pb') || params.get('json') || params.get('srt');
 
     if (audioUrl) {
-      els.audio.src = audioUrl;
-      els.audio.load();
-      els.audioFileLabel.textContent = audioUrl.split('/').pop() || 'Audio stream';
-      els.status.innerHTML = `<span>Loaded audio from URL: <code class="bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 px-1 py-0.5 rounded">${audioUrl}</code></span>`;
+      loadAudioFromUrl(audioUrl, 'arabic');
     }
-
     if (alignUrl) {
-      els.status.innerHTML = `<span>Fetching alignment data from <code class="bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 px-1 py-0.5 rounded">${alignUrl}</code>…</span>`;
-      const fname = alignUrl.split('/').pop() || 'alignment';
-      els.jsonFileLabel.textContent = fname;
-
-      if (alignUrl.endsWith('.pb')) {
-        fetch(alignUrl)
-          .then(res => {
-            if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
-            return res.arrayBuffer();
-          })
-          .then(buf => {
-            const parsed = parseSurahPb(new Uint8Array(buf));
-            const list = [];
-            for (const v of parsed.verses) {
-              const ayaNum = parseInt((v.key || '1:1').split(':')[1] || '1', 10);
-              const suraNum = parsed.surahId || parseInt((v.key || '1:1').split(':')[0] || '1', 10);
-              const seenIndices = new Set();
-              let prevWi = 0;
-              for (const w of v.words) {
-                const wi = w.wordIndex || (prevWi + 1);
-                let isRepeat = false;
-                if (seenIndices.has(wi) || (wi <= prevWi && prevWi > 0)) {
-                  isRepeat = true;
-                }
-                seenIndices.add(wi);
-                prevWi = wi;
-                list.push({
-                  word: w.text,
-                  start: w.startTime / 1000,
-                  end: w.endTime / 1000,
-                  aya: ayaNum,
-                  sura: suraNum,
-                  wi: wi,
-                  is_repeat: isRepeat,
-                });
-              }
-            }
-            applyAlignmentRecords(list, fname);
-          })
-          .catch(err => {
-            els.status.innerHTML = `<span class="text-rose-600 dark:text-rose-400">Failed to load ${fname}: ${err.message}</span>`;
-          });
-      } else {
-        fetch(alignUrl)
-          .then(res => {
-            if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
-            return res.text();
-          })
-          .then(text => {
-            const list = parseJsonOrSrtText(text);
-            applyAlignmentRecords(list, fname);
-          })
-          .catch(err => {
-            els.status.innerHTML = `<span class="text-rose-600 dark:text-rose-400">Failed to load ${fname}: ${err.message}</span>`;
-          });
-      }
+      loadAlignmentFromUrl(alignUrl, 'arabic');
     }
   })();
+
+  // Initialize speed from localStorage or default to 1.0x
+  (() => {
+    const savedSpeed = parseFloat(localStorage.getItem('quran_player_speed'));
+    if (!isNaN(savedSpeed) && SPEEDS.some(s => Math.abs(s - savedSpeed) < 0.01)) {
+      setSpeed(savedSpeed, true);
+    } else {
+      setSpeed(1.0, true);
+    }
+  })();
+
+  // Init HF Reciter controls + URL parameters
+  initHfReciterControls();
+  (() => {
+    const params = new URLSearchParams(window.location.search);
+    const hfFolderParam = params.get('hffolder') || params.get('reciter');
+    const surahParam = params.get('surah') || params.get('sura');
+    if (hfFolderParam && surahParam) {
+      if (els.hfFolderInput) els.hfFolderInput.value = hfFolderParam;
+      const match = HF_POPULAR_RECITERS.find(r => r.name.toLowerCase() === hfFolderParam.toLowerCase() || r.slug.toLowerCase() === hfFolderParam.toLowerCase());
+      if (match && els.hfReciterSelect) els.hfReciterSelect.value = match.name;
+      else if (els.hfReciterSelect) els.hfReciterSelect.value = 'custom';
+      if (els.hfSurahSelect) els.hfSurahSelect.value = parseInt(surahParam, 10);
+      loadHfVerseSurah(match ? match.name : hfFolderParam, surahParam, params.get('play') === '1');
+    }
+  })();
+
+  // Init translation dropdown + URL params for translation track & mode
+  initTrTextSelect();
+  loadTrDirIndex().then(() => { if (trVerseText && trSurahLoaded) renderText(); });
+  (() => {
+    const params = new URLSearchParams(window.location.search);
+    const trAudioUrl = params.get('traudio');
+    const trAlignUrl = params.get('tralign') || params.get('trpb') || params.get('trjson');
+    const trTextParam = params.get('trtext');
+    const modeParam = params.get('mode');
+    if (trTextParam) {
+      const byId = TR_TEXT_OPTIONS.find(o => String(o.id) === String(trTextParam));
+      const bySlug = TR_TEXT_OPTIONS.find(o => o.slug === trTextParam || o.slug.endsWith('/' + trTextParam));
+      const match = byId || bySlug;
+      if (match) { els.trTextSelect.value = match.slug; trSlug = match.slug; }
+    }
+    if (trAudioUrl) {
+      els.trAudio.src = trAudioUrl;
+      els.trAudio.load();
+      els.trAudioFileLabel.textContent = fnameFromUrl(trAudioUrl) || 'Translation audio stream';
+      if (els.trAudioUrlInput) els.trAudioUrlInput.value = trAudioUrl;
+    }
+    if (trAlignUrl) {
+      const fname = fnameFromUrl(trAlignUrl) || 'translation alignment';
+      els.trJsonFileLabel.textContent = fname;
+      if (els.trAlignUrlInput) els.trAlignUrlInput.value = trAlignUrl;
+      const isPb = isPbUrl(trAlignUrl);
+      fetch(trAlignUrl)
+        .then(res => {
+          if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
+          return isPb ? res.arrayBuffer() : res.text();
+        })
+        .then(data => {
+          const list = isPb ? pbToRecordList(parseSurahPb(new Uint8Array(data)), fname) : parseJsonOrSrtText(data);
+          if (!list || list.length === 0) throw new Error('no cues parsed (empty file?)');
+          applyTrAlignmentRecords(list, fname);
+          if (els.trTextSelect.value) refreshTrText(true);
+        })
+        .catch(err => {
+          els.status.innerHTML = `<span class="text-rose-600 dark:text-rose-400">Failed to load ${fname}: ${err.message}. Timing hosts must allow CORS.</span>`;
+        });
+    }
+    if (modeParam === 'arabic' || modeParam === 'translation' || modeParam === 'both') {
+      setPlayMode(modeParam);
+    } else {
+      const savedMode = localStorage.getItem('quran_player_mode');
+      if (savedMode === 'translation' || savedMode === 'both') setPlayMode(savedMode);
+    }
+    // Auto-fetch default translation text once Arabic timing is loaded
+    if (els.trTextSelect.value && words.length === 0) {
+      const iv = setInterval(() => {
+        if (words.length > 0) { clearInterval(iv); refreshTrText(true); }
+      }, 500);
+      setTimeout(() => clearInterval(iv), 30000);
+    } else if (els.trTextSelect.value && words.length > 0) {
+      refreshTrText(true);
+    }
+  })();
+  updateRepeatButtons();
 })();
 </script>
 </body>
