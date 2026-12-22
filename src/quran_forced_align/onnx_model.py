@@ -38,8 +38,8 @@ def make_onnx_session(model_path, providers=("CPUExecutionProvider",), provider_
 
     so = ort.SessionOptions()
     so.log_severity_level = 3
-    so.intra_op_num_threads = 1
-    so.inter_op_num_threads = 1
+    so.intra_op_num_threads = int(_os.environ.get("QFA_ORT_INTRA_THREADS", "1"))
+    so.inter_op_num_threads = int(_os.environ.get("QFA_ORT_INTER_THREADS", "1"))
     so.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
     so.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
 
