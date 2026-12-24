@@ -61,6 +61,26 @@ def build_bismillah_reference(sura_idx):
     }
 
 
+def build_basmalah_reference(sura_idx):
+    """Basmalah preamble as a pseudo-ayah (labelled aya 0, same channel as
+    Isti'adha). `quran_transcript`'s per-ayah text does NOT include the
+    Basmalah for surah starts (except Al-Fatihah, where it IS aya 1), so
+    mid-track surah starts inside a continuous juz recording need this
+    explicit reference entry -- see `reference/juz.py`'s module docstring.
+    Returns None for surahs whose aya-1 already contains the Basmalah
+    (surah 1) or that have none (surah 9), and for any surah whose metadata
+    lacks a Basmalah text."""
+    if sura_idx == 1 or sura_idx == 9:
+        return None
+    aya = qt.Aya(sura_idx, 1)
+    d = aya.get()
+    text = getattr(d, "bismillah_uthmani", None)
+    if not text:
+        return None
+    words = text.split()
+    return build_text_reference(text, words, sura_idx, 0)
+
+
 def build_surah_reference(sura_idx, include_istiaatha=False, include_bismillah=False):
     cache = _get_precomputed_cache()
     if sura_idx in cache:

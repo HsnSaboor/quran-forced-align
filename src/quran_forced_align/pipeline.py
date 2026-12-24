@@ -147,7 +147,7 @@ from .constants import (
 )
 from .engines import get_engine
 from .features import compute_fbank_features, compute_fbank_features_gpu
-from .reference import build_combined_reference
+from .reference import build_combined_reference, build_juz_combined_reference
 from .repeats import (
     BackwardPathCandidate,
     RepeatCandidateEvaluator,
@@ -612,6 +612,140 @@ def align_surah(surah: int, audio_path: str, *, model_path: str, tokens_path: st
     log(f"      ════════════════════════════════════════════════════════════")
     if three_tier:
         return records.to_dict()
+    return records
+
+
+def _build_juz_inputs(juz, audio_path, tokens_path, tail_silence_sec, log, device="cpu", include_istiaatha=True):
+    """Steps [1/6]-[2/6] of `align_juz`: the juz-level sibling of
+    `_build_surah_inputs` (see that function for the shared mechanics).
+    Builds a multi-surah ayah-range combined reference via
+    `build_juz_combined_reference` -- every word slot carries its true
+    sura/aya labels, plus Basmalah pseudo-ayahs (aya 0) at mid-track surah
+    starts (see `reference/juz.py`'s module docstring for why).
+
+    Returns `(tok2id, id2tok, blank_id, combined_token_ids, word_slots, feats, samples)`.
+    """
+    log(f"[1/6] Building whole-juz word<->phoneme reference for juz {juz}...")
+    t1_start = time.perf_counter()
+    if isinstance(tokens_path, tuple) and len(tokens_path) == 4:
+        tok2id, id2tok, blank_id, max_token_len = tokens_path
+    else:
+        tok2id, id2tok, blank_id, max_token_len = load_tokens(tokens_path)
+    init_istiaatha = False if str(include_istiaatha).lower() in ("auto", "none") else bool(include_istiaatha)
+    combined_token_ids, word_slots = build_juz_combined_reference(
+        juz, tok2id, max_token_len, include_istiaatha=init_istiaatha
+    )
+    t1_elapsed = time.perf_counter() - t1_start
+    log(f"      {len(word_slots)} words total, {len(combined_token_ids)} reference tokens [{t1_elapsed:.3f}s]")
+
+    log(f"[2/6] Loading + extracting deterministic fbank features: {audio_path}")
+    t2_start = time.perf_counter()
+    samples = load_audio_as_wav16k(audio_path)
+    t2_audio = time.perf_counter() - t2_start
+    audio_sec = len(samples) / SAMPLE_RATE
+    log(f"      {audio_sec:.1f}s of audio (loaded in {t2_audio:.3f}s, {audio_sec/max(0.001,t2_audio):.0f}x realtime)")
+    t2_fbank_start = time.perf_counter()
+    if device == "cuda":
+        try:
+            feats = compute_fbank_features_gpu(samples, tail_silence_sec=tail_silence_sec, device="cuda")
+        except Exception:
+            feats = compute_fbank_features(samples, tail_silence_sec=tail_silence_sec)
+    else:
+        feats = compute_fbank_features(samples, tail_silence_sec=tail_silence_sec)
+    t2_fbank = time.perf_counter() - t2_fbank_start
+    t2_total = time.perf_counter() - t2_start
+    log(f"      {feats.shape[0]} fbank frames (fbank: {t2_fbank:.3f}s, total stage 2: {t2_total:.3f}s)")
+    return tok2id, id2tok, blank_id, combined_token_ids, word_slots, feats, samples
+
+
+def align_juz(juz: int, audio_path: str, *, model_path: str, tokens_path: str,
+              device: str = "cpu", intra_surah_split: bool | None = None,
+              include_istiaatha: bool | str = "auto",
+              anomaly_low_ratio: float = DEFAULT_ANOMALY_LOW_RATIO,
+              anomaly_high_ratio: float = DEFAULT_ANOMALY_HIGH_RATIO,
+              ayah_final_high_ratio_mult: float = DEFAULT_AYAH_FINAL_HIGH_RATIO_MULT,
+              repeat_confidence_margin: float = DEFAULT_REPEAT_CONFIDENCE_MARGIN,
+              max_repeat_window_words: int | None = DEFAULT_MAX_REPEAT_WINDOW_WORDS,
+              tail_silence_sec: float = DEFAULT_TAIL_SILENCE_SEC, verbose: bool = True) -> list[dict]:
+    """Whole-juz sibling of `align_surah` for continuous Juz/Para tracks:
+    the audio contains PARTS of several surahs (surah may start/end
+    mid-track, juz boundaries fall mid-surah), so the reference spans every
+    (sura, aya-range) piece of the juz plus Basmalah pseudo-ayahs at
+    mid-track surah starts -- see `reference/juz.py`.
+
+    Differences from `align_surah` beyond the reference:
+
+      - `strip_istiaatha` is ALWAYS False on the output records: aya-0
+        records (Isti'adha AND the inserted Basmalah pseudo-ayahs) are kept,
+        because downstream consumers (`scripts/split_juz_into_surahs.py`)
+        need the Basmalah timings to place clean inter-surah cut points.
+        Isti'adha records are distinguishable by content.
+      - All the tuning/device/istiaatha-probe mechanics are identical
+        (same `_align_from_log_probs` stages 4-6: whole-juz Viterbi,
+        repeat-detection, confidence scoring).
+
+    Returns the word-level cue records sorted by start time, each carrying
+    its true `sura`/`aya` labels (plus `references/juz.py`'s aya-0 Basmalah
+    labels).
+    """
+    def log(msg):
+        if verbose:
+            print(msg, flush=True)
+
+    t_e2e_start = time.perf_counter()
+
+    if intra_surah_split is None:
+        intra_surah_split = (device == "cuda")
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        engine_future = pool.submit(lambda: get_engine(device)(model_path))
+
+        tok2id, id2tok, blank_id, combined_token_ids, word_slots, feats, samples = (
+            _build_juz_inputs(juz, audio_path, tokens_path, tail_silence_sec, log, device=device, include_istiaatha=include_istiaatha)
+        )
+        audio_sec = len(samples) / SAMPLE_RATE
+
+        engine = engine_future.result()
+
+    t3_start = time.perf_counter()
+    log(f"[3/6] Running streaming Zipformer2-CTC on the {device!r} engine (cache-threaded chunks)...")
+
+    silence_feature_frames = None
+    if intra_surah_split or hasattr(engine, "forced_align_segmented"):
+        t_silence_start = time.perf_counter()
+        silence_samples = find_silence_midpoints(samples, SAMPLE_RATE)
+        silence_feature_frames = [pos // FBANK_FRAME_SHIFT_SAMPLES for pos in silence_samples]
+        t_silence = time.perf_counter() - t_silence_start
+        log(f"      found {len(silence_feature_frames)} candidate silence split point(s) [{t_silence:.3f}s]")
+
+    if intra_surah_split and hasattr(engine, "run_inference_intra_surah_split"):
+        log_probs, seconds_per_frame = engine.run_inference_intra_surah_split(feats, silence_feature_frames)
+    else:
+        log_probs, seconds_per_frame = engine.run_inference(feats)
+    t3_elapsed = time.perf_counter() - t3_start
+    lp_shape = log_probs.shape if hasattr(log_probs, 'shape') else f"tensor({log_probs.size()})"
+    log(f"      log_probs shape {lp_shape}, {seconds_per_frame * 1000:.1f}ms/output-frame [{t3_elapsed:.3f}s, {audio_sec/max(0.001,t3_elapsed):.0f}x realtime]")
+
+    # Resolve include_istiaatha == 'auto' via 0.01ms acoustic check on log_probs
+    if str(include_istiaatha).lower() in ("auto", "none"):
+        has_istiaatha = detect_leading_istiaatha(log_probs, id2tok)
+        log(f"      [Auto-Isti'adha] Acoustic probe: {'Detected' if has_istiaatha else 'Not present'}")
+        max_token_len = max(len(tok) for tok in tok2id if tok != "<blank>")
+        combined_token_ids, word_slots = build_juz_combined_reference(
+            juz, tok2id, max_token_len, include_istiaatha=has_istiaatha
+        )
+
+    records = _align_from_log_probs(
+        engine, log_probs, seconds_per_frame, combined_token_ids, blank_id, word_slots, id2tok,
+        anomaly_low_ratio, anomaly_high_ratio, ayah_final_high_ratio_mult,
+        repeat_confidence_margin, max_repeat_window_words, log,
+        silence_feature_frames=silence_feature_frames if intra_surah_split else None,
+        strip_istiaatha=False,  # keep aya-0 (Isti'adha + Basmalah) records -- see docstring
+    )
+    t_e2e = time.perf_counter() - t_e2e_start
+    log(f"      ════════════════════════════════════════════════════════════")
+    log(f"      END-TO-END: {t_e2e:.3f}s for {audio_sec:.1f}s audio ({audio_sec/max(0.001,t_e2e):.1f}x realtime)")
+    log(f"      ════════════════════════════════════════════════════════════")
     return records
 
 

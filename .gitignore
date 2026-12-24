@@ -12,3 +12,7 @@ __pycache__/
 /066_*
 /audio/018_sudais.mp3
 /test_out/
+
+# local secrets / work dirs
+tailwork/w2q/hf.env
+tailwork/w2q/*/out/
