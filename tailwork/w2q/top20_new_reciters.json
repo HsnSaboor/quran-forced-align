@@ -1,0 +1,22 @@
+[
+ {"rank": 1, "slug": "abdul-rahman-musaad", "name": "Abdul Rahman Musaad", "arabic": "عبد الرحمن مسعد", "listens": 609893, "folder": "Abdul Rahman Musaad (Murattal)", "way2quran_complete_flag": false, "country": null},
+ {"rank": 2, "slug": "omar-diaa-al-din", "name": "Omar Diaa al-Din", "arabic": "عمر ضياء الدين", "listens": 245180, "folder": "Omar Diaa al-Din (Murattal)", "way2quran_complete_flag": false, "country": null},
+ {"rank": 3, "slug": "alsaid-saeed", "name": "Alsaid Saeed", "arabic": "السيد سعيد", "listens": 225136, "folder": "Alsaid Saeed (Murattal)", "way2quran_complete_flag": false, "country": null},
+ {"rank": 4, "slug": "kaml-yusuf-al-bhtymy", "name": "Kaml Yusuf Al-Bhtymy", "arabic": "كامل يوسف البهتيمي", "listens": 57227, "folder": "Kaml Yusuf Al-Bhtymy (Murattal)", "way2quran_complete_flag": false, "country": null},
+ {"rank": 5, "slug": "anas-bin-saleh-al-malik", "name": "Anas Bin Saleh Al-Malik", "arabic": "أنس بن صالح المالك", "listens": 54036, "folder": "Anas Bin Saleh Al-Malik (Murattal)", "way2quran_complete_flag": false, "country": null},
+ {"rank": 6, "slug": "mohamed-refaat", "name": "Mohamed Refaat", "arabic": "محمد رفعت", "listens": 23372, "folder": "Mohamed Refaat (Murattal)", "way2quran_complete_flag": false, "country": null},
+ {"rank": 7, "slug": "yousef-bin-muhammad-al-saqir", "name": "Yousef Bin Muhammad Al-Saqir", "arabic": "يوسف بن محمد الصقير", "listens": 22547, "folder": "Yousef Bin Muhammad Al-Saqir (Murattal)", "way2quran_complete_flag": false, "country": null},
+ {"rank": 8, "slug": "yusuf-kalo", "name": "Yusuf Kalo", "arabic": "يوسف كالو", "listens": 21288, "folder": "Yusuf Kalo (Murattal)", "way2quran_complete_flag": false, "country": null},
+ {"rank": 9, "slug": "mohamed-abdo", "name": "Mohamed Abdo", "arabic": "محمد عبده", "listens": 21071, "folder": "Mohamed Abdo (Murattal)", "way2quran_complete_flag": false, "country": null},
+ {"rank": 10, "slug": "ahmed-al-arabi", "name": "Ahmed Al Arabi", "arabic": "أحمد العربي", "listens": 19352, "folder": "Ahmed Al Arabi (Murattal)", "way2quran_complete_flag": false, "country": null},
+ {"rank": 11, "slug": "raghib-mostafa-ghalwash", "name": "Raghib Mostafa Ghalwash", "arabic": "راغب مصطفى غلوش", "listens": 17748, "folder": "Raghib Mostafa Ghalwash (Murattal)", "way2quran_complete_flag": false, "country": null},
+ {"rank": 12, "slug": "younes-souilass", "name": "Younes Souilass", "arabic": "يونس اسويلص", "listens": 17144, "folder": "Younes Souilass (Murattal)", "way2quran_complete_flag": false, "country": "MA"},
+ {"rank": 13, "slug": "basl-mwns", "name": "Basel Mounes", "arabic": "باسل مؤنس", "listens": 15870, "folder": "Basel Mounes (Murattal)", "way2quran_complete_flag": false, "country": "EG"},
+ {"rank": 14, "slug": "slman-al-atyby", "name": "Slman Al-Atyby", "arabic": "سلمان العتيبي", "listens": 15834, "folder": "Slman Al-Atyby (Murattal)", "way2quran_complete_flag": false, "country": "SA"},
+ {"rank": 15, "slug": "ahmed-al-saeed-mandour", "name": "Ahmed Al Saeed Mandour", "arabic": "أحمد السعيد مندور", "listens": 15251, "folder": "Ahmed Al Saeed Mandour (Murattal)", "way2quran_complete_flag": false, "country": "EG"},
+ {"rank": 16, "slug": "mahmoud-abulwafa-alsaedi", "name": "Mahmoud Abulwafa Alsaedi", "arabic": "محمود أبو الوفا الصعيدي", "listens": 14888, "folder": "Mahmoud Abulwafa Alsaedi (Murattal)", "way2quran_complete_flag": false, "country": "EG"},
+ {"rank": 17, "slug": "muhammad-ahmed-shbyb", "name": "Muhammad Ahmed Shabib", "arabic": "محمد أحمد شبيب", "listens": 12458, "folder": "Muhammad Ahmed Shabib (Murattal)", "way2quran_complete_flag": false, "country": "EG"},
+ {"rank": 18, "slug": "said-dabbah", "name": "Said Dabbah", "arabic": "سعيد دباح", "listens": 11946, "folder": "Said Dabbah (Murattal)", "way2quran_complete_flag": false, "country": "DZ"},
+ {"rank": 19, "slug": "ezzedine-al-awami", "name": "Ezzedine Al Awami", "arabic": "عز الدين العوامي", "listens": 11908, "folder": "Ezzedine Al Awami (Murattal)", "way2quran_complete_flag": false, "country": "EG"},
+ {"rank": 20, "slug": "muhammad-dybyrwf", "name": "Muhammad Debirov", "arabic": "محمد ديبيروف", "listens": 11578, "folder": "Muhammad Debirov (Murattal)", "way2quran_complete_flag": false, "country": "AZ"}
+]
