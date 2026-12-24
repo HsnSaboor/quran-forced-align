@@ -25,7 +25,7 @@ from huggingface_hub import CommitOperationAdd, HfApi
 TOKEN = os.environ.get("HF_TOKEN")
 if not TOKEN:
     raise SystemExit("HF_TOKEN is not set")
-REPO = "zaibihassan/Quranic-Recitation-Data"
+REPO = os.environ.get("QFA_HF_REPO", "zaibihsn/Quranic-Recitation-Data")
 api = HfApi(token=TOKEN)
 
 

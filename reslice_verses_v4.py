@@ -43,7 +43,7 @@ import numpy as np
 TOKEN = os.environ.get("HF_TOKEN")
 if not TOKEN:
     raise SystemExit("HF_TOKEN is not set")
-DATA_REPO = "zaibihassan/Quranic-Recitation-Data"
+DATA_REPO = os.environ.get("QFA_HF_REPO", "zaibihsn/Quranic-Recitation-Data")
 SR = 48000
 SPM = SR // 1000
 FADE_IN_MS = 10
