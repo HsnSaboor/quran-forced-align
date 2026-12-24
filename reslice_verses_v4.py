@@ -237,32 +237,35 @@ def compute_bounds(spans: list[tuple], db: np.ndarray, dur_ms: int, repairs: dic
             starts[i + 1] = cut
         elif gap >= LARGE_GAP_MS:
             # two cuts; the long unaligned stretch belongs to neither slice
-            end_lo = le_a + 120
+            end_lo = le_a + 40
             end_hi = min(le_a + 520, fs_b - 400)
             e = valley(db, end_lo, max(end_lo, end_hi))
             start_lo = max(le_a + 400, fs_b - 450)
             start_hi = max(start_lo, fs_b - HEAD_GUARD)
             s = valley(db, start_lo, start_hi)
             if s <= e:
-                c = valley(db, le_a + 30, max(le_a + 30, fs_b - HEAD_GUARD))
+                c = valley(db, le_a + 20, max(le_a + 20, fs_b - HEAD_GUARD))
                 e = s = c
             if delta:
                 s = max(e + 50, min(dur_ms - 200, s + delta))
             ends[i], starts[i + 1] = e, s
         else:
-            lo = le_a + TAIL_GUARD
-            hi = fs_b - HEAD_GUARD
-            if hi <= lo:
-                c = (le_a + fs_b) // 2
+            # Tight/medium boundary (gap < 600ms, e.g. wasl / connected recitation).
+            # CTC onset timestamps for verse B lag acoustic onset by ~40-150ms,
+            # so forcing le_a + 110ms cuts into verse B's first syllable ("ma" of
+            # "maliki"). Search the acoustic energy valley across the true seam.
+            if gap >= 400:
+                lo = le_a + 20
+                hi = max(lo, fs_b - HEAD_GUARD)
             else:
-                c = valley(db, lo, hi)
+                lo = max(spans[i][1] + 40, le_a - 40)
+                hi = max(lo, fs_b - min(HEAD_GUARD, max(20, gap // 3)))
+            c = valley(db, lo, hi)
             if delta:
                 c = max(ends[i] + 50, min(dur_ms - 200, c + delta))
-            # never split a word across the shared cut: stay strictly between
-            # the previous verse's last word end and the next verse's first
-            # word start whenever the two do not overlap
+            # Never cross into the next verse's CTC start when there is room
             if fs_b - le_a > 30:
-                c = max(le_a + 10, min(c, fs_b - 10))
+                c = min(c, fs_b - 10)
             ends[i] = c
             starts[i + 1] = c
 
@@ -437,7 +440,7 @@ def process_surah(reciter, s3, out_root, repairs=None, dbg=False):
         reciter.rsplit(" (", 1)[1].rstrip(")") if reciter.endswith(")") else "Murattal",
     )
     meta = {
-        "pipeline": "verses_v4.0_boundary_repair",
+        "pipeline": "verses_v4.1_zero_bleed",
         "surah_id": int(s3), "unit": "verse", "duration_ms": total_dur,
         "audio_duration_ms": total_dur, "full_surah_duration_ms": dur_ms,
         "reciter": rec_name, "style": style, "totalAyahs": len(verses_rel),
